@@ -20,6 +20,8 @@ final class TripPhotoStore {
 
     private(set) var photos: [UUID: TripPhoto] = [:]
     private(set) var pendingUpload: Set<UUID> = []
+    /// Full-resolution copies on this phone not yet on the server.
+    private(set) var pendingFullUpload: Set<UUID> = []
     private(set) var isSyncing = false
     private(set) var lastSync: Date?
     private(set) var importing = 0
@@ -63,6 +65,7 @@ final class TripPhotoStore {
     }
 
     func fileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased()).jpg") }
+    func fullFileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased())-full.jpg") }
     func hasFile(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: fileURL(id).path) }
     func pendingCount(for tripID: TripID) -> Int { pendingUpload.filter { photos[$0]?.tripId == tripID }.count }
 
@@ -84,6 +87,10 @@ final class TripPhotoStore {
                                   takenAt: processed.takenAt, createdAt: Date())
             do {
                 try write(processed.data, to: fileURL(photo.id))
+                if let full = processed.fullData {
+                    try write(full, to: fullFileURL(photo.id))
+                    pendingFullUpload.insert(photo.id)
+                }
                 photos[photo.id] = photo
                 pendingUpload.insert(photo.id)
                 added.append(photo)
@@ -98,7 +105,11 @@ final class TripPhotoStore {
         return added.map(\.id)
     }
 
-    struct Prepared: Sendable { let data: Data; let width: Int; let height: Int; let takenAt: Date? }
+    struct Prepared: Sendable {
+        let data: Data; let width: Int; let height: Int; let takenAt: Date?
+        /// Full-resolution JPEG (location/EXIF removed), nil if it can't fit the 15 MB limit.
+        var fullData: Data? = nil
+    }
 
     /// Downscales to ≤2048 px and re-encodes as JPEG. Re-encoding without the source properties drops GPS/EXIF.
     nonisolated static func prepare(_ original: Data) -> Prepared? {
@@ -123,7 +134,27 @@ final class TripPhotoStore {
             formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
             takenAt = formatter.date(from: stamp)
         }
-        return Prepared(data: output as Data, width: image.width, height: image.height, takenAt: takenAt)
+        return Prepared(data: output as Data, width: image.width, height: image.height, takenAt: takenAt, fullData: fullResolution(source))
+    }
+
+    /// Re-encodes at the original pixel size (orientation applied, location/EXIF dropped), lowering
+    /// JPEG quality only as far as needed to fit the storage limit.
+    nonisolated static func fullResolution(_ source: CGImageSource) -> Data? {
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(w, h),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        for quality in [0.95, 0.9, 0.82, 0.72] {
+            let output = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+            if CGImageDestinationFinalize(destination), output.length <= TripPhoto.maxBytes { return output as Data }
+        }
+        return nil
     }
 
     // MARK: Nearby
@@ -203,6 +234,17 @@ final class TripPhotoStore {
                 Log.app.notice("Photo upload deferred: \(error.asAppError.title, privacy: .public)")
             }
         }
+        // Full-quality copies go up after their photo is registered (they're large, so Wi-Fi rules apply too).
+        for id in pendingFullUpload where !pendingUpload.contains(id) {
+            guard let photo = photos[id], let data = try? Data(contentsOf: fullFileURL(id)) else { pendingFullUpload.remove(id); continue }
+            do {
+                try await service.uploadFullPhoto(photo, data: data)
+                pendingFullUpload.remove(id)
+                saveIndex()
+            } catch {
+                Log.app.notice("Full-quality upload deferred: \(error.asAppError.title, privacy: .public)")
+            }
+        }
         for tripID in tripIDs {
             guard let remote = try? await service.listPhotos(tripID: tripID) else { continue }
             for photo in remote {
@@ -229,6 +271,20 @@ final class TripPhotoStore {
         }
     }
 
+    // MARK: Saving to the phone
+
+    /// The best file to save: this phone's full-quality copy, else the server's (downloaded now, on any
+    /// network because the user asked), else the album copy. `isFull` is false for the album-copy fallback.
+    func fileForSaving(_ photo: TripPhoto) async -> (url: URL, isFull: Bool) {
+        let full = fullFileURL(photo.id)
+        if FileManager.default.fileExists(atPath: full.path) { return (full, true) }
+        if let data = try? await service.downloadFullPhoto(photo), data.starts(with: [0xFF, 0xD8, 0xFF]), data.count <= TripPhoto.maxBytes,
+           (try? write(data, to: full)) != nil {
+            return (full, true)
+        }
+        return (fileURL(photo.id), false)
+    }
+
     // MARK: Viewing helpers
 
     func thumbnail(_ id: UUID, size: CGFloat) -> UIImage? {
@@ -244,7 +300,7 @@ final class TripPhotoStore {
 
     // MARK: Storage
 
-    private struct Index: Codable { var photos: [TripPhoto]; var pending: [UUID] }
+    private struct Index: Codable { var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]? }
     private var indexURL: URL { directory.appending(path: "index.json") }
 
     private func write(_ data: Data, to url: URL) throws {
@@ -256,16 +312,18 @@ final class TripPhotoStore {
         guard let data = try? Data(contentsOf: indexURL), let index = try? JSONDecoder().decode(Index.self, from: data) else { return }
         photos = Dictionary(index.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         pendingUpload = Set(index.pending)
+        pendingFullUpload = Set(index.pendingFull ?? [])
     }
 
     private func saveIndex() {
-        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload))) else { return }
+        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload))) else { return }
         try? write(data, to: indexURL)
     }
 
     func wipe() {
         photos = [:]
         pendingUpload = []
+        pendingFullUpload = []
         thumbnails.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

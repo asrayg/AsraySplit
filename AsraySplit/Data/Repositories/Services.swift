@@ -206,6 +206,14 @@ protocol PhotoService: Sendable {
     /// Uploads the JPEG (idempotent if already present) and registers it.
     func uploadPhoto(_ photo: TripPhoto, data: Data) async throws -> TripPhoto
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data
+    /// Full-resolution copy (no location data) used when saving to the phone. Idempotent upload.
+    func uploadFullPhoto(_ photo: TripPhoto, data: Data) async throws
+    func downloadFullPhoto(_ photo: TripPhoto) async throws -> Data
+}
+
+extension PhotoService {
+    func uploadFullPhoto(_ photo: TripPhoto, data: Data) async throws {}
+    func downloadFullPhoto(_ photo: TripPhoto) async throws -> Data { throw AppError.notFound }
 }
 
 protocol LocationService: Sendable {

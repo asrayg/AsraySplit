@@ -1,3 +1,4 @@
+import ImageIO
 import UIKit
 import XCTest
 @testable import AsraySplit
@@ -27,6 +28,13 @@ final class TripPhotoStoreTests: XCTestCase {
         let prepared = try XCTUnwrap(TripPhotoStore.prepare(sampleJPEG(width: 4000, height: 3000)))
         XCTAssertEqual(max(prepared.width, prepared.height), TripPhoto.maxDimension)
         XCTAssertTrue(prepared.data.starts(with: [0xFF, 0xD8, 0xFF]))
+        let full = try XCTUnwrap(prepared.fullData, "full-quality copy is kept")
+        let fullSource = try XCTUnwrap(CGImageSourceCreateWithData(full as CFData, nil))
+        let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(fullSource, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, 4000)
+        XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 3000)
+        XCTAssertNil(props[kCGImagePropertyGPSDictionary], "no location data")
+        XCTAssertLessThanOrEqual(full.count, TripPhoto.maxBytes)
     }
 
     func testPrepareRejectsGarbage() {

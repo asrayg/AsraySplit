@@ -2,19 +2,29 @@ import Photos
 import PhotosUI
 import SwiftUI
 
-/// Saves album photos into the user's Photos library (add-only permission). Returns how many were saved.
+/// Saves photos into the user's Photos library (add-only permission), full quality where available.
 @MainActor
-func saveTripPhotosToLibrary(_ urls: [URL], app: AppModel) async {
-    guard !urls.isEmpty else { return }
+func saveTripPhotosToLibrary(_ photos: [TripPhoto], app: AppModel) async {
+    guard !photos.isEmpty else { return }
     guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
         app.show(Toast(message: String(localized: "Allow adding photos in Settings to save them."), style: .warning))
         return
+    }
+    var urls: [URL] = []
+    var reduced = 0
+    for photo in photos {
+        let file = await app.env.photos.fileForSaving(photo)
+        urls.append(file.url)
+        if !file.isFull { reduced += 1 }
     }
     do {
         try await PHPhotoLibrary.shared().performChanges {
             for url in urls { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil) }
         }
-        app.show(Toast(message: urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")))
+        let saved = urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")
+        // Photos added before full-quality saving, or whose full copy hasn't uploaded yet, only exist as album copies.
+        let note = reduced == 0 ? "" : " " + String(localized: "\(reduced) only available in album quality.")
+        app.show(Toast(message: saved + note, style: reduced == 0 ? .success : .info))
     } catch {
         app.report(error)
     }
@@ -121,7 +131,7 @@ struct TripPhotosView: View {
     private func save(_ photos: [TripPhoto]) async {
         saving = true
         defer { saving = false }
-        await saveTripPhotosToLibrary(photos.map { album.fileURL($0.id) }, app: app)
+        await saveTripPhotosToLibrary(photos, app: app)
         if selecting { selecting = false; selection = [] }
     }
 
@@ -239,7 +249,7 @@ struct PhotoViewer: View {
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 30)) }
                         .accessibilityLabel(Text("Close"))
                     Spacer()
-                    Button { Task { await saveTripPhotosToLibrary([url], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
+                    Button { Task { await saveTripPhotosToLibrary([photo], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
                         .accessibilityLabel(Text("Save to Photos"))
                     ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 24)) }
                 }
