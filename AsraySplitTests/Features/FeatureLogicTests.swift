@@ -250,6 +250,69 @@ final class ScanReviewModelTests: XCTestCase {
         XCTAssertEqual(model.taxMinor, 153)
     }
 
+    /// Edelweiss Bar & Grill, Luquillo (Clover receipt): add-on lines, $0.00 modifiers, a wrapped item name,
+    /// four tax lines (one without the word "tax") plus a "Total Taxes" line.
+    func testCloverReceiptTaxCountedOnceAndAddOnsMerged() throws {
+        let lines = [
+            "EDELWEISS BAR & GRILL", "MARGINAL LA MONSERRATE CARR 2 LOCAL", "38", "LUQUILLO, PR 00773", "787 365 0888",
+            "ORDER: S-4 - SOMBRILLA", "Dine In", "Cashier: XIOMARA C.", "28-Nov-2026 5:19:03P",
+            "3 Piña Colada $24.00", "Bacardí Blanco $9.00",
+            "1 Mofongo Relleno de Pollo $21.95", "Criolla $0.00",
+            "1 Arroz con Vegetales $17.95", "Papas Fritas $0.00",
+            "1 Coke $3.00",
+            "1 Mofongo Relleno de $23.95", "Churrasco", "Criolla $0.00",
+            "1 Filete de Mero $22.95", "Arroz y Habichuelas $0.00", "Empanado $0.00",
+            "Subtotal $122.80",
+            "City tax 1% $0.33", "City Tax 1% $0.90", "Reduced 6% $5.39", "State Tax 10.5% $3.47",
+            "Total Taxes $10.09", "Total $132.89",
+        ]
+        let result = ReceiptTextParser.parse(lines: lines, currency: .usd, locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(result.taxMinor, 1009, "tax counted once")
+        XCTAssertEqual(result.subtotalMinor, 12280)
+        XCTAssertEqual(result.totalMinor, 13289)
+        XCTAssertEqual(result.items.count, 6)
+        XCTAssertEqual(result.items.reduce(0) { $0 + $1.amountMinor }, 12280)
+        XCTAssertEqual(result.items.first?.amountMinor, 3300, "Bacardí add-on merged into the piña coladas")
+        XCTAssertEqual(result.items.first?.quantity, 3)
+        XCTAssertTrue(result.items.contains { $0.name.contains("Churrasco") }, "wrapped name joined")
+
+        // Tax follows what each person had, not headcount.
+        let trip = makeTrip()
+        let ids = trip.participants.map(\.id)
+        let model = ScanReviewModel(trip: trip, result: result, receiptID: nil, me: ids[0])
+        XCTAssertNil(model.shortfallMinor)
+        for index in model.lines.indices { model.lines[index].assignees = [ids[0]: 1] }
+        model.lines[model.lines.count - 1].assignees = [ids[1]: 1]          // Filete de Mero $22.95 → person 2
+        let shares = model.perPerson
+        XCTAssertEqual(shares.values.reduce(0, +), 13289)
+        // Person 2 had 22.95 of 122.80 → ~18.7% of the $10.09 tax ≈ $1.89, not half.
+        XCTAssertEqual(shares[ids[1]], 2295 + 189)
+    }
+
+    func testSubtotalVariantsAreNotMistakenForTotal() {
+        for label in ["Sub-Total", "SUB TOTAL", "Sub Ttl", "SUBTOTAL"] {
+            let lines = ["Cafe", "Latte $5.50", "Toast $8.00", "\(label) $13.50", "Tax $1.21", "Total $14.71"]
+            let result = ReceiptTextParser.parse(lines: lines, currency: .usd, locale: Locale(identifier: "en_US"))
+            XCTAssertEqual(result.subtotalMinor, 1350, label)
+            XCTAssertEqual(result.totalMinor, 1471, label)
+            XCTAssertEqual(result.taxMinor, 121, label)
+        }
+    }
+
+    func testUnlabeledSubtotalAmongTotalsIsRecovered() {
+        let lines = ["Cafe", "Latte $5.50", "Toast $8.00", "Total Items $13.50", "Tax $1.21", "Total $14.71"]
+        let result = ReceiptTextParser.parse(lines: lines, currency: .usd, locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(result.subtotalMinor, 1350)
+        XCTAssertEqual(result.totalMinor, 1471)
+    }
+
+    /// AI/nearby results that add a total-tax line to the tax lines are corrected from the printed totals.
+    func testReconcileTaxFixesDoubleCountedTax() {
+        let doubled = ReceiptScanResult(items: [.init(name: "A", amountMinor: 10000)], subtotalMinor: 10000, taxMinor: 2018,
+                                        totalMinor: 11009, confidence: 0.8, source: .ai)
+        XCTAssertEqual(ReceiptTextParser.reconcileTax(doubled).taxMinor, 1009)
+    }
+
     func testDiscrepancyRequiresConfirmation() {
         let trip = makeTrip()
         let result = ReceiptScanResult(items: [.init(name: "A", amountMinor: 500)], totalMinor: 999, confidence: 0.5, source: .onDevice)

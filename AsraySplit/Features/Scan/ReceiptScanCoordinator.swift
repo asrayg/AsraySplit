@@ -124,7 +124,7 @@ final class ReceiptScanCoordinator {
                 }
                 if let nearby, let helper = nearby.peers.first(where: \.canParse),
                    let result = await nearby.requestParse(lines: lines, currency: trip.baseCurrency, timeout: .seconds(8)) {
-                    update(id) { $0.result = result; $0.phase = .ready; $0.fallbackReason = String(localized: "Read by \(helper.name)’s iPhone nearby.") }
+                    update(id) { $0.result = ReceiptTextParser.reconcileTax(result); $0.phase = .ready; $0.fallbackReason = String(localized: "Read by \(helper.name)’s iPhone nearby.") }
                     return
                 }
             }

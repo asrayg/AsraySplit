@@ -134,7 +134,8 @@ struct ScanReviewView: View {
                         .font(.subheadline)
                     }
                 }
-                if (model.taxMinor ?? 0) == 0 && model.itemsSum > 0 && model.ride == nil {
+                // Only when there's no printed total to go by; otherwise the shortfall fix above is exact.
+                if (model.taxMinor ?? 0) == 0 && model.declaredTotalMinor == nil && model.itemsSum > 0 && model.ride == nil {
                     let pr = model.taxAmount(percent: ScanReviewModel.puertoRicoSalesTax)
                     Button { model.applyTax(percent: ScanReviewModel.puertoRicoSalesTax) } label: {
                         Label("Add PR sales tax 11.5% (\(Money(minorUnits: pr, currency: model.currency).formatted()))", systemImage: "plus.circle.fill")

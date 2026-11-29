@@ -66,4 +66,24 @@ final class TripPhotoStoreTests: XCTestCase {
         XCTAssertEqual(service.uploaded.count, 1)
         XCTAssertEqual(store.pendingCount(for: trip), 0)
     }
+
+    func testSavingUsesFullQualityCopyAndFallsBackToAlbumCopy() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let trip = UUID()
+        store.knownTrips = { [trip] }
+        let added = await store.addReturningIDs([sampleJPEG(width: 4000, height: 3000)], tripID: trip)
+        let id = try XCTUnwrap(added.first)
+        let photo = try XCTUnwrap(store.photos[id])
+        let mine = await store.fileForSaving(photo)
+        XCTAssertTrue(mine.isFull, "the phone that added the photo saves its full-quality copy")
+        XCTAssertEqual(mine.url, store.fullFileURL(id))
+
+        // A photo that only exists as the album copy (e.g. received over Bluetooth, server has no full copy).
+        try FileManager.default.removeItem(at: store.fullFileURL(id))
+        let fallback = await store.fileForSaving(photo)
+        XCTAssertFalse(fallback.isFull)
+        XCTAssertEqual(fallback.url, store.fileURL(id))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fallback.url.path))
+    }
 }
