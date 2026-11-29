@@ -212,6 +212,44 @@ final class ScanReviewModelTests: XCTestCase {
         XCTAssertNoThrow(try payload.validate(baseCurrency: .usd, participants: Set(ids)))
     }
 
+    func testMissedTaxCanBeAddedFromShortfallAndLaterEdit() throws {
+        let trip = makeTrip()
+        let ids = trip.participants.map(\.id)
+        // Scanner read the items but missed the tax line; printed total is $11.15.
+        let result = ReceiptScanResult(merchant: "Bodega", currency: .usd, items: [.init(name: "Water", amountMinor: 400), .init(name: "Chips", amountMinor: 600)],
+                                       totalMinor: 1115, confidence: 0.8, source: .onDevice)
+        let model = ScanReviewModel(trip: trip, result: result, receiptID: UUID(), me: ids[0])
+        XCTAssertEqual(model.shortfallMinor, 115)
+        model.addShortfallAsTax()
+        XCTAssertEqual(model.taxMinor, 115)
+        XCTAssertNil(model.shortfallMinor)
+        model.assignEveryoneToAll()
+        XCTAssertNil(model.blockingIssue)
+        let payload = try model.makePayload()
+        XCTAssertEqual(payload.amountMinor, 1115)
+
+        // Later: reopen the saved expense and add a tip; identity is preserved and totals re-split.
+        let saved = try payload.optimisticExpense(tripID: trip.id, baseCurrency: .usd, revision: 1, createdBy: nil, now: .now)
+        let edit = ScanReviewModel(trip: trip, editing: saved)
+        XCTAssertEqual(edit.lines.count, 2)
+        XCTAssertEqual(edit.taxMinor, 115)
+        edit.tipMinor = 200
+        let updated = try edit.makePayload()
+        XCTAssertEqual(updated.id, payload.id)
+        XCTAssertEqual(updated.idempotencyKey, payload.idempotencyKey)
+        XCTAssertEqual(updated.amountMinor, 1315)
+        XCTAssertEqual(updated.allocations.map(\.amountMinor).reduce(0, +), 1315)
+    }
+
+    func testPuertoRicoSalesTaxRoundsHalfUp() {
+        let trip = makeTrip()
+        let result = ReceiptScanResult(items: [.init(name: "A", amountMinor: 1000), .init(name: "B", amountMinor: 333)], confidence: 1, source: .manual)
+        let model = ScanReviewModel(trip: trip, result: result, receiptID: nil, me: trip.participants[0].id)
+        XCTAssertEqual(model.taxAmount(percent: ScanReviewModel.puertoRicoSalesTax), 153) // 13.33 × 11.5% = 1.53295
+        model.applyTax(percent: ScanReviewModel.puertoRicoSalesTax)
+        XCTAssertEqual(model.taxMinor, 153)
+    }
+
     func testDiscrepancyRequiresConfirmation() {
         let trip = makeTrip()
         let result = ReceiptScanResult(items: [.init(name: "A", amountMinor: 500)], totalMinor: 999, confidence: 0.5, source: .onDevice)

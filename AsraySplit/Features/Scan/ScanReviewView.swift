@@ -41,6 +41,9 @@ struct ScanReviewView: View {
                     }
                 }
                 if let fallbackReason { Text(fallbackReason).font(.footnote).foregroundStyle(.secondary) }
+                if image == nil, let editing = model.editing {
+                    ForEach(editing.receiptIds, id: \.self) { id in ReceiptThumbnailRow(receiptID: id, tripID: model.trip.id) }
+                }
                 DatePicker("Date", selection: $model.spentAt).background(lowConfidence("date"))
                 Picker("Paid by", selection: $model.payerID) {
                     ForEach(model.trip.activeParticipants) { Text($0.displayName).tag(ParticipantID?.some($0.id)) }
@@ -93,6 +96,14 @@ struct ScanReviewView: View {
             }
 
             Section {
+                if model.ride == nil && model.lines.count > 1 {
+                    HStack {
+                        Button { model.assignEveryoneToAll() } label: { Label("Everyone shares everything", systemImage: "person.3.fill") }
+                            .buttonStyle(.bordered)
+                        Spacer()
+                    }
+                    .font(.subheadline)
+                }
                 ForEach($model.lines) { $line in
                     LineEditor(line: $line, currency: model.currency, people: model.trip.activeParticipants,
                                toggle: { model.toggle($0, on: line.id) }, everyone: { model.assignAll(line.id) })
@@ -110,7 +121,26 @@ struct ScanReviewView: View {
                 }
             } header: { Text("Items — tap who had each") }
 
-            Section("Totals") {
+            Section {
+                if let gap = model.shortfallMinor {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Items are \(Money(minorUnits: gap, currency: model.currency).formatted()) short of the printed total — probably a missed tax or tip.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote).foregroundStyle(Color.warning)
+                        HStack {
+                            Button("Add as tax") { model.addShortfallAsTax() }.buttonStyle(.borderedProminent)
+                            Button("Add as tip") { model.addShortfallAsTip() }.buttonStyle(.bordered)
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                if (model.taxMinor ?? 0) == 0 && model.itemsSum > 0 && model.ride == nil {
+                    let pr = model.taxAmount(percent: ScanReviewModel.puertoRicoSalesTax)
+                    Button { model.applyTax(percent: ScanReviewModel.puertoRicoSalesTax) } label: {
+                        Label("Add PR sales tax 11.5% (\(Money(minorUnits: pr, currency: model.currency).formatted()))", systemImage: "plus.circle.fill")
+                    }
+                    .font(.subheadline)
+                }
                 extra("Subtotal (printed)", $model.subtotalMinor, field: "subtotal")
                 extra("Tax / VAT", $model.taxMinor, field: "tax")
                 extra("Service fee", $model.serviceFeeMinor, field: "service_fee")
@@ -124,6 +154,10 @@ struct ScanReviewView: View {
                 if !model.discrepancies.isEmpty {
                     Toggle("Save with the calculated total anyway", isOn: $model.acceptDiscrepancy).font(.footnote)
                 }
+            } header: {
+                Text("Totals")
+            } footer: {
+                Text("Tax, fees and tip are split in proportion to what each person had. Missed something? You can reopen this receipt later and add it.")
             }
 
             Section {
@@ -136,7 +170,7 @@ struct ScanReviewView: View {
 
             Section {
                 Button { Task { await save() } } label: {
-                    if saving { ProgressView().frame(maxWidth: .infinity) } else { Text("Save \(Money(minorUnits: model.computedTotal, currency: model.currency).formatted())") }
+                    if saving { ProgressView().frame(maxWidth: .infinity) } else { Text(model.editing == nil ? "Save \(Money(minorUnits: model.computedTotal, currency: model.currency).formatted())" : "Save changes · \(Money(minorUnits: model.computedTotal, currency: model.currency).formatted())") }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(model.blockingIssue != nil || saving)
@@ -145,7 +179,7 @@ struct ScanReviewView: View {
             }
         }
         .screenBackground()
-        .navigationTitle("Review receipt")
+        .navigationTitle(model.editing == nil ? "Review receipt" : "Edit receipt")
         .sheet(isPresented: $showImage) {
             if let image { ZoomableImage(image: image) }
         }
@@ -179,9 +213,12 @@ struct ScanReviewView: View {
         defer { saving = false }
         do {
             let payload = try model.makePayload()
-            try await store.saveExpense(payload, in: model.trip)
+            // Edit against the newest local revision so a sync in the meantime doesn't cause a conflict.
+            var base = model.editing
+            if let id = model.editing?.id, let latest = await store.expense(id)?.expense { base = latest }
+            try await store.saveExpense(payload, in: model.trip, editing: base)
             if let pendingUpload { try? await store.queueReceiptUpload(pendingUpload, tripID: model.trip.id, expenseID: payload.id) }
-            app.show(Toast(message: String(localized: "Receipt saved"), style: .success))
+            app.show(Toast(message: model.editing == nil ? String(localized: "Receipt saved") : String(localized: "Receipt updated for everyone"), style: .success))
             onSaved()
         } catch {
             self.error = error.asAppError

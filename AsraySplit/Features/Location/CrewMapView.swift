@@ -44,6 +44,8 @@ struct CrewMapView: View {
                     VStack(spacing: 2) {
                         Avatar(name: friend.displayName, size: 34)
                             .overlay(Circle().stroke(.white, lineWidth: 2))
+                            // Faded = more than 30 minutes old (their phone hasn't reported since).
+                            .opacity(friend.recordedAt.timeIntervalSinceNow < -1800 ? 0.5 : 1)
                         Text(friend.recordedAt, format: .relative(presentation: .named))
                             .font(.caption2).padding(.horizontal, 4).background(.ultraThinMaterial, in: Capsule())
                     }

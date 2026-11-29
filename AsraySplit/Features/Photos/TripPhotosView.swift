@@ -49,7 +49,9 @@ struct TripPhotosView: View {
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 2)]
 
     var body: some View {
-        let photos = album.photos(for: tripID)
+        // Photos sent in chat stay in the chat, not the album grid.
+        let chatPhotoIDs = Set(app.env.chat.messages(for: tripID).compactMap { $0.deletedAt == nil ? $0.photoID : nil })
+        let photos = album.photos(for: tripID).filter { !chatPhotoIDs.contains($0.id) }
         ScrollView {
             statusBar(count: photos.count)
             if photos.isEmpty && album.importing == 0 {
@@ -112,6 +114,12 @@ struct TripPhotosView: View {
                 .padding(12)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 12).padding(.bottom, 6)
+            } else if !photos.isEmpty {
+                Button { selecting = true } label: {
+                    Label("Save photos to my phone", systemImage: "square.and.arrow.down.on.square").font(.headline)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.bottom, 6)
             }
         }
         .onChange(of: picked) { _, items in

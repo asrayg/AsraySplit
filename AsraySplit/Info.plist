@@ -79,6 +79,7 @@
 	<array>
 		<string>remote-notification</string>
 		<string>processing</string>
+		<string>location</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
