@@ -2,19 +2,29 @@ import Photos
 import PhotosUI
 import SwiftUI
 
-/// Saves album photos into the user's Photos library (add-only permission). Returns how many were saved.
+/// Saves photos into the user's Photos library (add-only permission), full quality where available.
 @MainActor
-func saveTripPhotosToLibrary(_ urls: [URL], app: AppModel) async {
-    guard !urls.isEmpty else { return }
+func saveTripPhotosToLibrary(_ photos: [TripPhoto], app: AppModel) async {
+    guard !photos.isEmpty else { return }
     guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
         app.show(Toast(message: String(localized: "Allow adding photos in Settings to save them."), style: .warning))
         return
+    }
+    var urls: [URL] = []
+    var reduced = 0
+    for photo in photos {
+        let file = await app.env.photos.fileForSaving(photo)
+        urls.append(file.url)
+        if !file.isFull { reduced += 1 }
     }
     do {
         try await PHPhotoLibrary.shared().performChanges {
             for url in urls { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil) }
         }
-        app.show(Toast(message: urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")))
+        let saved = urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")
+        // Photos added before full-quality saving, or whose full copy hasn't uploaded yet, only exist as album copies.
+        let note = reduced == 0 ? "" : " " + String(localized: "\(reduced) only available in album quality.")
+        app.show(Toast(message: saved + note, style: reduced == 0 ? .success : .info))
     } catch {
         app.report(error)
     }
@@ -39,7 +49,9 @@ struct TripPhotosView: View {
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 2)]
 
     var body: some View {
-        let photos = album.photos(for: tripID)
+        // Photos sent in chat stay in the chat, not the album grid.
+        let chatPhotoIDs = Set(app.env.chat.messages(for: tripID).compactMap { $0.deletedAt == nil ? $0.photoID : nil })
+        let photos = album.photos(for: tripID).filter { !chatPhotoIDs.contains($0.id) }
         ScrollView {
             statusBar(count: photos.count)
             if photos.isEmpty && album.importing == 0 {
@@ -78,19 +90,36 @@ struct TripPhotosView: View {
                     }
                 }
             }
-            ToolbarItemGroup(placement: .bottomBar) {
-                if selecting {
-                    Button { selection = Set(photos.map(\.id)) } label: { Text("Select all") }
+        }
+        // Sits above the tab bar (a .bottomBar toolbar item is hidden behind it).
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                HStack(spacing: 10) {
+                    Button(selection.count == photos.count ? "Deselect all" : "Select all") {
+                        selection = selection.count == photos.count ? [] : Set(photos.map(\.id))
+                    }
+                    .buttonStyle(.bordered)
                     Spacer()
                     Button { Task { await save(photos.filter { selection.contains($0.id) }) } } label: {
-                        Label(selection.isEmpty ? "Save" : "Save \(selection.count)", systemImage: "square.and.arrow.down")
+                        Group {
+                            if saving { ProgressView() } else {
+                                Label(selection.isEmpty ? "Save to Photos" : "Save \(selection.count) to Photos", systemImage: "square.and.arrow.down")
+                            }
+                        }
+                        .font(.headline)
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(selection.isEmpty || saving)
-                } else if !photos.isEmpty {
-                    Button { Task { await save(photos) } } label: { Label("Save all to Photos", systemImage: "square.and.arrow.down.on.square") }
-                        .disabled(saving)
-                    Spacer()
                 }
+                .padding(12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, 12).padding(.bottom, 6)
+            } else if !photos.isEmpty {
+                Button { selecting = true } label: {
+                    Label("Save photos to my phone", systemImage: "square.and.arrow.down.on.square").font(.headline)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.bottom, 6)
             }
         }
         .onChange(of: picked) { _, items in
@@ -110,7 +139,7 @@ struct TripPhotosView: View {
     private func save(_ photos: [TripPhoto]) async {
         saving = true
         defer { saving = false }
-        await saveTripPhotosToLibrary(photos.map { album.fileURL($0.id) }, app: app)
+        await saveTripPhotosToLibrary(photos, app: app)
         if selecting { selecting = false; selection = [] }
     }
 
@@ -228,7 +257,7 @@ struct PhotoViewer: View {
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 30)) }
                         .accessibilityLabel(Text("Close"))
                     Spacer()
-                    Button { Task { await saveTripPhotosToLibrary([url], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
+                    Button { Task { await saveTripPhotosToLibrary([photo], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
                         .accessibilityLabel(Text("Save to Photos"))
                     ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 24)) }
                 }

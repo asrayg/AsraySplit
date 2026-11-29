@@ -13,6 +13,7 @@ struct ExpenseDetailView: View {
     @State private var editing = false
     @State private var duplicating = false
     @State private var confirmDelete = false
+    @State private var editingReceipt = false
 
     var body: some View {
         Group {
@@ -122,7 +123,12 @@ struct ExpenseDetailView: View {
                     if expense.isDeleted {
                         Button { Task { await restore(expense) } } label: { Label("Restore expense", systemImage: "arrow.uturn.backward") }
                     } else {
-                        Button { editing = true } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("editExpense")
+                        if expense.splitMethod == .itemized && expense.payments.count == 1 {
+                            Button { editingReceipt = true } label: { Label("Edit items, tax & tip", systemImage: "list.bullet.rectangle") }
+                                .accessibilityIdentifier("editExpense")
+                        } else {
+                            Button { editing = true } label: { Label("Edit", systemImage: "pencil") }.accessibilityIdentifier("editExpense")
+                        }
                         Button { duplicating = true } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
                         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete expense", systemImage: "trash") }
                     }
@@ -133,6 +139,11 @@ struct ExpenseDetailView: View {
         .navigationTitle("Expense")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) { ExpenseEditorView(tripID: tripID, editing: expense) }
+        .sheet(isPresented: $editingReceipt) {
+            if let trip = store.trip(tripID) {
+                ReceiptEditHost(trip: trip, expense: expense) { editingReceipt = false }
+            }
+        }
         .sheet(isPresented: $duplicating) { ExpenseEditorView(tripID: tripID, editing: nil, duplicating: expense) }
         .confirmationDialog("Delete this expense?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete (it was a mistake)", role: .destructive) { Task { await delete(expense) } }
@@ -221,6 +232,26 @@ extension OutboxKind {
         case .restoreExpense: String(localized: "Expense restore")
         case .recordSettlement: String(localized: "Payment")
         case .deleteSettlement: String(localized: "Payment deletion")
+        }
+    }
+}
+
+
+/// Keeps one receipt-edit model alive for the sheet's lifetime so edits survive re-renders.
+@MainActor
+private struct ReceiptEditHost: View {
+    @State private var model: ScanReviewModel
+    let close: () -> Void
+
+    init(trip: Trip, expense: Expense, close: @escaping () -> Void) {
+        _model = State(initialValue: ScanReviewModel(trip: trip, editing: expense))
+        self.close = close
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScanReviewView(model: model, image: nil, duplicates: [], fallbackReason: nil, onSaved: close)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) } }
         }
     }
 }

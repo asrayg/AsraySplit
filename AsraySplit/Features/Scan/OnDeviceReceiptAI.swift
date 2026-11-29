@@ -41,11 +41,11 @@ struct GeneratedReceiptItem {
 struct GeneratedReceipt {
     @Guide(description: "Store or restaurant name, if printed")
     var merchant: String?
-    @Guide(description: "Purchased line items only. Exclude subtotal, tax, tip, fees, discounts, totals and payment lines")
+    @Guide(description: "Purchased line items only. Exclude subtotal, tax, tip, fees, discounts, totals and payment lines. Indented add-on/modifier lines belong to the item above: add their price to it; ignore $0.00 add-ons")
     var items: [GeneratedReceiptItem]
     @Guide(description: "Subtotal in minor units, if printed")
     var subtotalMinor: Int?
-    @Guide(description: "Total tax in minor units, 0 if none")
+    @Guide(description: "Total tax in minor units, 0 if none. If a total-taxes line is printed use it once; never add it to the individual tax lines")
     var taxMinor: Int
     @Guide(description: "Tip or gratuity in minor units, 0 if none")
     var tipMinor: Int
@@ -81,7 +81,7 @@ enum FoundationReceiptParser {
                 taxMinor: Int64(max(r.taxMinor, 0)), serviceFeeMinor: Int64(max(r.serviceFeeMinor, 0)), tipMinor: Int64(max(r.tipMinor, 0)),
                 discountMinor: Int64(max(r.discountMinor, 0)), totalMinor: total,
                 confidence: reconciles ? 0.85 : 0.6, fieldConfidence: ["merchant": 0.7], source: .ai, model: "apple-on-device")
-            return try ScanResultValidator.validate(result)
+            return try ScanResultValidator.validate(ReceiptTextParser.reconcileTax(result))
         } catch {
             Log.scan.notice("On-device model failed: \(String(describing: type(of: error)), privacy: .public)")
             return nil

@@ -1,3 +1,4 @@
+import ImageIO
 import UIKit
 import XCTest
 @testable import AsraySplit
@@ -27,6 +28,13 @@ final class TripPhotoStoreTests: XCTestCase {
         let prepared = try XCTUnwrap(TripPhotoStore.prepare(sampleJPEG(width: 4000, height: 3000)))
         XCTAssertEqual(max(prepared.width, prepared.height), TripPhoto.maxDimension)
         XCTAssertTrue(prepared.data.starts(with: [0xFF, 0xD8, 0xFF]))
+        let full = try XCTUnwrap(prepared.fullData, "full-quality copy is kept")
+        let fullSource = try XCTUnwrap(CGImageSourceCreateWithData(full as CFData, nil))
+        let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(fullSource, 0, nil) as? [CFString: Any])
+        XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, 4000)
+        XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 3000)
+        XCTAssertNil(props[kCGImagePropertyGPSDictionary], "no location data")
+        XCTAssertLessThanOrEqual(full.count, TripPhoto.maxBytes)
     }
 
     func testPrepareRejectsGarbage() {
@@ -57,5 +65,25 @@ final class TripPhotoStoreTests: XCTestCase {
         await store.sync(tripIDs: [trip], allowCellular: true)
         XCTAssertEqual(service.uploaded.count, 1)
         XCTAssertEqual(store.pendingCount(for: trip), 0)
+    }
+
+    func testSavingUsesFullQualityCopyAndFallsBackToAlbumCopy() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let trip = UUID()
+        store.knownTrips = { [trip] }
+        let added = await store.addReturningIDs([sampleJPEG(width: 4000, height: 3000)], tripID: trip)
+        let id = try XCTUnwrap(added.first)
+        let photo = try XCTUnwrap(store.photos[id])
+        let mine = await store.fileForSaving(photo)
+        XCTAssertTrue(mine.isFull, "the phone that added the photo saves its full-quality copy")
+        XCTAssertEqual(mine.url, store.fullFileURL(id))
+
+        // A photo that only exists as the album copy (e.g. received over Bluetooth, server has no full copy).
+        try FileManager.default.removeItem(at: store.fullFileURL(id))
+        let fallback = await store.fileForSaving(photo)
+        XCTAssertFalse(fallback.isFull)
+        XCTAssertEqual(fallback.url, store.fileURL(id))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fallback.url.path))
     }
 }

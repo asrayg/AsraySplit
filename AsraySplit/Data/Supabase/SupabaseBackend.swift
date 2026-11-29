@@ -524,6 +524,21 @@ extension SupabaseBackend {
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data {
         do { return try await client.storage.from(Self.photoBucket).download(path: photo.objectPath) } catch { throw Self.map(error) }
     }
+
+    func uploadFullPhoto(_ photo: TripPhoto, data: Data) async throws {
+        do {
+            try await client.storage.from(Self.photoBucket)
+                .upload(photo.fullObjectPath, data: data, options: FileOptions(cacheControl: "86400", contentType: "image/jpeg", upsert: false))
+        } catch let error as StorageError where error.statusCode == "409" || error.message.localizedCaseInsensitiveContains("exists") {
+            // Already uploaded by an earlier attempt.
+        } catch {
+            throw Self.map(error)
+        }
+    }
+
+    func downloadFullPhoto(_ photo: TripPhoto) async throws -> Data {
+        do { return try await client.storage.from(Self.photoBucket).download(path: photo.fullObjectPath) } catch { throw Self.map(error) }
+    }
 }
 
 // MARK: LocationService

@@ -29,6 +29,7 @@ final class LocationSharing: NSObject {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.distanceFilter = 50
+        manager.activityType = .otherNavigation
         manager.pausesLocationUpdatesAutomatically = true
         authorization = manager.authorizationStatus
     }
@@ -43,6 +44,7 @@ final class LocationSharing: NSObject {
             else if authorization == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
             startUpdates()
         } else {
+            manager.allowsBackgroundLocationUpdates = false
             manager.stopUpdatingLocation()
             manager.stopMonitoringSignificantLocationChanges()
             clearPending()
@@ -58,6 +60,10 @@ final class LocationSharing: NSObject {
 
     private func startUpdates() {
         guard isSharing, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else { return }
+        // Keep sharing while the phone is locked or in another app (blue status-bar pill shows it's on).
+        // Without this, friends' pins froze wherever they last had the app open.
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
         manager.startUpdatingLocation()
         if authorization == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
     }

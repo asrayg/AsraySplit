@@ -35,6 +35,7 @@
 		3B73B43D13D92AC86ACC9F8C /* LocalStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4E05A928AF67D4AA57BC7A /* LocalStore.swift */; };
 		3E23645F8C18DC4E99EA84EE /* MoneyParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5806BAEFD308AAAE1C50A224 /* MoneyParser.swift */; };
 		3E29DC980A0FFC10476CBEE8 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EDE7593B7C4F236C7AB11F8 /* ChatView.swift */; };
+		41F48F9A4B50330F204055E9 /* PhotoLibrarySaveSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D3A83634C993BB873C9435 /* PhotoLibrarySaveSmokeTests.swift */; };
 		44443846599E82D22461FEB2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F2A594C31933CEACFBF09F0 /* Theme.swift */; };
 		4499FBAC9C0EA6D7F3009FE1 /* LocationSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D1AE2E74BE516E399DAC0B /* LocationSharing.swift */; };
 		477F07D7F8F82BBD1F9E9FE5 /* ChatStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */; };
@@ -222,6 +223,7 @@
 		E15A006333BD3CC9A31F8092 /* SharedInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedInbox.swift; sourceTree = "<group>"; };
 		E37705D6F15D055CD68C6D66 /* ScanReviewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanReviewModel.swift; sourceTree = "<group>"; };
 		E3973D1BD39C2241D5C94D99 /* activity.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activity.json; sourceTree = "<group>"; };
+		E5D3A83634C993BB873C9435 /* PhotoLibrarySaveSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrarySaveSmokeTests.swift; sourceTree = "<group>"; };
 		EB1872508B4EAEA552BFD140 /* summary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = summary.json; sourceTree = "<group>"; };
 		EB9CA4EA5DF8B03415C1EE69 /* ReceiptScanCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptScanCoordinator.swift; sourceTree = "<group>"; };
 		F201D9BDDF9154EEB66C444C /* NearbyMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyMesh.swift; sourceTree = "<group>"; };
@@ -268,6 +270,7 @@
 			children = (
 				520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */,
 				A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */,
+				E5D3A83634C993BB873C9435 /* PhotoLibrarySaveSmokeTests.swift */,
 				2E0EA06D9ADCEA32B48E9825 /* TripPhotoStoreTests.swift */,
 				75550AC4110654D6533E6471 /* Domain */,
 				6C145C166B54668545443BAB /* Features */,
@@ -891,6 +894,7 @@
 				58869CC3642B15D1F9B5C576 /* LedgerTests.swift in Sources */,
 				2613D963EB7E115A42670456 /* LocalStoreTests.swift in Sources */,
 				EBE95EEE64AC549EA254A3E9 /* MoneyTests.swift in Sources */,
+				41F48F9A4B50330F204055E9 /* PhotoLibrarySaveSmokeTests.swift in Sources */,
 				A28326C2D96EEED719FDC696 /* RideImportTests.swift in Sources */,
 				6AC224688BE886242BB27CC8 /* SyncEngineTests.swift in Sources */,
 				C872AB69E112C3EB458AB695 /* TripPhotoStoreTests.swift in Sources */,

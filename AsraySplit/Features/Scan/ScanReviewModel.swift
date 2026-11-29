@@ -38,6 +38,65 @@ final class ScanReviewModel {
     var acceptDiscrepancy = false
     /// Uber/Lyft ride metadata, when the receipt is a ride.
     let ride: RideDetails?
+    /// Set when re-opening a saved receipt expense to fix it (e.g. add a missed tax).
+    private(set) var editing: Expense?
+
+    /// Puerto Rico sales tax (IVU): 10.5% state + 1% municipal.
+    static let puertoRicoSalesTax: Decimal = 11.5
+
+    /// Re-opens a saved itemized expense in the receipt editor.
+    init(trip: Trip, editing expense: Expense) {
+        self.trip = trip
+        editing = expense
+        merchant = expense.merchant ?? expense.title
+        spentAt = expense.spentAt
+        currency = expense.originalCurrency
+        exchangeRate = expense.isForeignCurrency ? expense.exchangeRate : nil
+        category = expense.category
+        payerID = expense.payments.max { $0.amountMinor < $1.amountMinor }?.participantId
+        lines = expense.items.map { item in
+            Line(id: item.id, name: item.name, quantity: item.quantity, amountMinor: item.amountMinor,
+                 assignees: Dictionary(item.assignees.map { ($0.participantId, $0.weight) }, uniquingKeysWith: +))
+        }
+        subtotalMinor = nil
+        taxMinor = expense.taxMinor == 0 ? nil : expense.taxMinor
+        serviceFeeMinor = expense.serviceFeeMinor == 0 ? nil : expense.serviceFeeMinor
+        tipMinor = expense.tipMinor == 0 ? nil : expense.tipMinor
+        discountMinor = expense.discountMinor == 0 ? nil : expense.discountMinor
+        declaredTotalMinor = nil
+        receiptID = expense.receiptIds.first
+        source = .manual
+        fieldConfidence = [:]
+        overallConfidence = 1
+        ride = nil
+    }
+
+    // MARK: Quick fixes
+
+    /// How much the items + extras fall short of the printed total (usually a missed tax or tip line).
+    var shortfallMinor: Int64? {
+        guard let declared = declaredTotalMinor, declared > computedTotal, !lines.isEmpty else { return nil }
+        return declared - computedTotal
+    }
+
+    func addShortfallAsTax() { if let gap = shortfallMinor { taxMinor = (taxMinor ?? 0) + gap } }
+    func addShortfallAsTip() { if let gap = shortfallMinor { tipMinor = (tipMinor ?? 0) + gap } }
+
+    /// Tax as a percent of the items, rounded half-up to the cent.
+    func taxAmount(percent: Decimal) -> Int64 {
+        var raw = Decimal(itemsSum) * percent / 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &raw, 0, .plain)
+        return NSDecimalNumber(decimal: rounded).int64Value
+    }
+
+    func applyTax(percent: Decimal) { taxMinor = taxAmount(percent: percent) }
+
+    /// Everyone on the trip shares every item equally.
+    func assignEveryoneToAll() {
+        let everyone = Dictionary(uniqueKeysWithValues: trip.activeParticipants.map { ($0.id, Decimal(1)) })
+        for index in lines.indices { lines[index].assignees = everyone }
+    }
 
     init(trip: Trip, result: ReceiptScanResult, receiptID: UUID?, me: ParticipantID?) {
         self.trip = trip
@@ -139,6 +198,18 @@ final class ScanReviewModel {
         var notes: String? = ride.map(\.summary)
         if !discrepancies.isEmpty, let declared = declaredTotalMinor {
             notes = [notes, String(localized: "Printed total \(Money(minorUnits: declared, currency: currency).formatted()) differs from items; saved as reviewed.")].compactMap { $0 }.joined(separator: "\n")
+        }
+        if let editing {
+            // Keep the expense's identity, title, tags and notes; only the receipt contents change.
+            return ExpensePayload(id: editing.id, idempotencyKey: editing.idempotencyKey, title: editing.title,
+                                  merchant: merchant.isEmpty ? nil : merchant, notes: editing.notes, category: category, paymentMethod: editing.paymentMethod,
+                                  spentAt: spentAt, splitMethod: .itemized, amountMinor: total, currency: currency,
+                                  exchangeRate: needsRate ? exchangeRate : nil, rateProvider: needsRate ? (editing.rateProvider ?? "manual") : nil,
+                                  rateDate: needsRate ? (editing.rateDate ?? spentAt) : nil,
+                                  payments: [.init(participantId: payerID, amountMinor: total)],
+                                  allocations: shares.sorted { $0.key.sortKey < $1.key.sortKey }.map { .init(participantId: $0.key, amountMinor: $0.value) },
+                                  items: items, taxMinor: taxMinor, serviceFeeMinor: serviceFeeMinor, tipMinor: tipMinor, discountMinor: discountMinor,
+                                  tags: editing.tags, receiptIds: editing.receiptIds)
         }
         return ExpensePayload(title: String(title.prefix(120)), merchant: merchant.isEmpty ? nil : merchant, notes: notes, category: category, paymentMethod: .card,
                               spentAt: spentAt, splitMethod: .itemized, amountMinor: total, currency: currency,

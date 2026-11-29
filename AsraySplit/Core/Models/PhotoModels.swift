@@ -14,6 +14,7 @@ struct TripPhoto: Codable, Hashable, Identifiable, Sendable {
     var createdAt: Date?
 
     var objectPath: String { "\(tripId.uuidString.lowercased())/\(id.uuidString.lowercased()).jpg" }
+    var fullObjectPath: String { "\(tripId.uuidString.lowercased())/\(id.uuidString.lowercased())-full.jpg" }
     var sortDate: Date { takenAt ?? createdAt ?? .distantPast }
 
     /// Limits shared with the `trip-photos` bucket and `register_trip_photo`.
