@@ -29,6 +29,14 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Filter previews", isOn: Binding(get: { app.env.photos.filterPreviewsEnabled },
+                                                            set: { app.env.photos.setFilterPreviews($0) }))
+                        .disabled(!app.env.photos.filtersAvailable)
+                } header: { Text("Photos") } footer: {
+                    Text("Keeps a small Beach Sunset preview of each photo on this phone so you can compare before saving with the filter. Turn off to save space and battery.")
+                }
+
+                Section {
                     Text("AsraySplit \(Bundle.main.appVersion ?? "")").font(.footnote).foregroundStyle(.secondary)
                     if app.eggs.foundCount > 0 { Text("🥚 \(app.eggs.foundCount)/\(Egg.allCases.count)").font(.footnote).foregroundStyle(.secondary) }
                 }
