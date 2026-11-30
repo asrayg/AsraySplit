@@ -38,8 +38,10 @@ private struct FailingMasker: SubjectMasking {
 }
 
 private final class NoopPhotoService: PhotoService, @unchecked Sendable {
+    /// Everything "uploaded", so tests can check previews never leave the phone.
+    private(set) var uploads: [Data] = []
     func listPhotos(tripID: TripID) async throws -> [TripPhoto] { [] }
-    func uploadPhoto(_ photo: TripPhoto, data: Data) async throws -> TripPhoto { photo }
+    func uploadPhoto(_ photo: TripPhoto, data: Data) async throws -> TripPhoto { uploads.append(data); return photo }
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data { throw AppError.notFound }
 }
 
@@ -132,7 +134,10 @@ final class PhotoFilterTests: XCTestCase {
         for count in [1, 2, 6] {
             // `count` subjects, each a stripe in its own slot, with background between them.
             let slot = 1 / CGFloat(count)
-            let stripes = (0..<count).map { i in (CGFloat(i) * slot + slot * 0.25)...(CGFloat(i) * slot + slot * 0.75) }
+            let stripes: [ClosedRange<CGFloat>] = (0..<count).map { (i: Int) -> ClosedRange<CGFloat> in
+                let start: CGFloat = CGFloat(i) * slot
+                return (start + slot * 0.25)...(start + slot * 0.75)
+            }
             let output = try renderer(StripesMasker(stripes: stripes)).render(data: grayJPEG(width: 1200, height: 100))
             XCTAssertTrue(output.foundSubject)
             for i in 0..<count {
@@ -175,19 +180,20 @@ final class PhotoFilterTests: XCTestCase {
     // MARK: Store: previews + filtered saving
 
     @MainActor
-    private func makeStore(enabled: Bool? = nil) throws -> (TripPhotoStore, UserDefaults, URL) {
+    private func makeStore(enabled: Bool? = nil, service: NoopPhotoService? = nil) throws -> (TripPhotoStore, UserDefaults, URL) {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "filters-\(UUID())"))
         if let enabled { defaults.set(enabled, forKey: TripPhotoStore.filterPreviewsKey) }
         let directory = FileManager.default.temporaryDirectory.appending(path: "filters-\(UUID())")
         let made = try self.renderer(LeftHalfMasker())
-        let store = TripPhotoStore(service: NoopPhotoService(), nearby: nil, directory: directory, defaults: defaults,
+        let store = TripPhotoStore(service: service ?? NoopPhotoService(), nearby: nil, directory: directory, defaults: defaults,
                                    filtersAvailable: true, filterRenderer: { made })
         return (store, defaults, directory)
     }
 
     @MainActor
     func testAddingAPhotoMakesALowResFilterPreview() async throws {
-        let (store, _, directory) = try makeStore()
+        let service = NoopPhotoService()
+        let (store, _, directory) = try makeStore(service: service)
         defer { try? FileManager.default.removeItem(at: directory) }
         XCTAssertTrue(store.filterPreviewsEnabled, "on by default")
         let ids = await store.addReturningIDs([grayJPEG(width: 3000, height: 2000)], tripID: UUID())
@@ -199,7 +205,9 @@ final class PhotoFilterTests: XCTestCase {
         let props = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, TripPhotoStore.previewDimension, "low-res")
         XCTAssertGreaterThan(try pixel(data, x: 900, y: 300).b, 220, "filter applied")
-        XCTAssertFalse(store.pendingUpload.isEmpty)
+        // Whether or not the test machine is on Wi-Fi (which triggers an upload), the preview never goes up.
+        await store.sync(tripIDs: [], allowCellular: true)
+        XCTAssertFalse(service.uploads.contains(data), "the filtered preview is never uploaded")
         XCTAssertNotEqual(store.previewFileURL(id), store.fileURL(id), "the preview never replaces the album copy")
     }
 
