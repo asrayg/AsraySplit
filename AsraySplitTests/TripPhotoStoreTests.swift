@@ -86,4 +86,36 @@ final class TripPhotoStoreTests: XCTestCase {
         XCTAssertEqual(fallback.url, store.fileURL(id))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fallback.url.path))
     }
+
+    func testRepeatedPhotoIsSkippedAndReusesItsID() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let trip = UUID()
+        let a = sampleJPEG(width: 800, height: 600), b = sampleJPEG(width: 600, height: 800)
+        let first = await store.importOriginals([a], tripID: trip)
+        XCTAssertEqual(first.added, 1)
+        let again = await store.importOriginals([a, b], tripID: trip)
+        XCTAssertEqual(again.added, 1, "only the new photo is added")
+        XCTAssertEqual(again.duplicates, 1)
+        XCTAssertEqual(again.ids.first, first.ids.first, "a repeat reuses the existing photo (chat sends it again)")
+        XCTAssertEqual(store.photos(for: trip).count, 2)
+
+        // Remembered across launches.
+        let reopened = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let repeatAfterRelaunch = await reopened.importOriginals([b], tripID: trip)
+        XCTAssertEqual(repeatAfterRelaunch.duplicates, 1)
+        // Same photo in a different trip is allowed.
+        let otherTrip = await reopened.importOriginals([b], tripID: UUID())
+        XCTAssertEqual(otherTrip.added, 1)
+    }
+
+    func testAlbumIsNewestUploadFirst() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let trip = UUID()
+        let older = await store.addReturningIDs([sampleJPEG(width: 500, height: 500)], tripID: trip)
+        try await Task.sleep(for: .milliseconds(20))
+        let newer = await store.addReturningIDs([sampleJPEG(width: 501, height: 500)], tripID: trip)
+        XCTAssertEqual(store.photos(for: trip).map(\.id), newer + older)
+    }
 }
