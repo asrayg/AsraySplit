@@ -114,7 +114,8 @@ struct SubjectFilter: Sendable {
 
 /// Finds the photo's subject(s).
 protocol SubjectMasking: Sendable {
-    /// A soft mask (white = subject) covering the image, or nil when the photo has no subject.
+    /// One soft mask (white = subject) covering every subject in the photo, however many there are,
+    /// or nil when the photo has none.
     func subjectMask(for image: CGImage) throws -> CIImage?
 }
 
@@ -124,6 +125,7 @@ struct VisionSubjectMasker: SubjectMasking {
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         try handler.perform([request])
+        // `allInstances` is every subject found (0, 1, 2, 6, …); they're merged into one mask.
         guard let observation = request.results?.first, !observation.allInstances.isEmpty else { return nil }
         let buffer = try observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler)
         return CIImage(cvPixelBuffer: buffer)

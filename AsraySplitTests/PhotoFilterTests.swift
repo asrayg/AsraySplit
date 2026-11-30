@@ -13,6 +13,20 @@ private struct LeftHalfMasker: SubjectMasking {
     }
 }
 
+/// Several separate subjects: vertical stripes at the given fractions of the width (e.g. six people in a row).
+private struct StripesMasker: SubjectMasking {
+    let stripes: [ClosedRange<CGFloat>]
+    func subjectMask(for image: CGImage) throws -> CIImage? {
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        var mask = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: w, height: h))
+        for stripe in stripes {
+            let white = CIImage(color: .white).cropped(to: CGRect(x: stripe.lowerBound * w, y: 0, width: (stripe.upperBound - stripe.lowerBound) * w, height: h))
+            mask = white.composited(over: mask)
+        }
+        return mask
+    }
+}
+
 /// A photo with no subject (a landscape, a plate of food).
 private struct NoSubjectMasker: SubjectMasking {
     func subjectMask(for image: CGImage) throws -> CIImage? { nil }
@@ -112,6 +126,22 @@ final class PhotoFilterTests: XCTestCase {
         XCTAssertGreaterThan(subject.r, 220); XCTAssertLessThan(subject.b, 40)
         let rest = try pixel(output.data, x: 180, y: 50)
         XCTAssertGreaterThan(rest.b, 220); XCTAssertLessThan(rest.r, 40)
+    }
+
+    func testEverySubjectGetsTheSubjectGradeWhetherOneTwoOrSix() throws {
+        for count in [1, 2, 6] {
+            // `count` subjects, each a stripe in its own slot, with background between them.
+            let slot = 1 / CGFloat(count)
+            let stripes = (0..<count).map { i in (CGFloat(i) * slot + slot * 0.25)...(CGFloat(i) * slot + slot * 0.75) }
+            let output = try renderer(StripesMasker(stripes: stripes)).render(data: grayJPEG(width: 1200, height: 100))
+            XCTAssertTrue(output.foundSubject)
+            for i in 0..<count {
+                let center = Int((CGFloat(i) + 0.5) * slot * 1200)
+                let gap = Int((CGFloat(i) + 0.05) * slot * 1200)
+                XCTAssertGreaterThan(try pixel(output.data, x: center, y: 50).r, 220, "subject \(i + 1) of \(count)")
+                XCTAssertGreaterThan(try pixel(output.data, x: gap, y: 50).b, 220, "background beside subject \(i + 1) of \(count)")
+            }
+        }
     }
 
     func testPhotoWithoutSubjectGetsBackgroundGradeOnly() throws {

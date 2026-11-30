@@ -98,7 +98,7 @@ privacy manifest, privacy/terms/support pages (`web/`).
 ## Photo filter: Beach Sunset (2026-11-30)
 
 - **Workflow:** Apple's on-device subject model (`VNGenerateForegroundInstanceMaskRequest`, iOS 17, the "Lift
-  subject" model) finds 0…n subjects on a ≤1536 px copy; the mask is scaled to the full image.
+  subject" model) finds any number of subjects (0, 1, 2, 6, …; all merged into one mask) on a ≤1536 px copy; the mask is scaled to the full image.
   `beach_sunset_subject.cube` grades the subject, `beach_sunset.cube` grades everything else, blended through the
   soft mask (`CIBlendWithMask`). No subject (or the model is unavailable) → `beach_sunset.cube` on the whole photo.
   LUTs live in `AsraySplit/Resources/Filters`, parsed by `CubeLUT` (33³, 0…1 domain), applied in sRGB.
