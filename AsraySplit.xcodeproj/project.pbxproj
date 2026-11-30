@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B0AC57131BD41C3E2285CCDE /* PhotoFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 527845DC8831B8DFDE6452C2 /* PhotoFilter.swift */; };
+		33576E26FCAD7DE1DBBA6F38 /* PhotoFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A79EF96077010338606A76 /* PhotoFilterTests.swift */; };
+		0E577F0C763F90B4E0CFAD04 /* beach_sunset.cube in Resources */ = {isa = PBXBuildFile; fileRef = AC5734CDF1E45DF98C80C0FF /* beach_sunset.cube */; };
+		807C61A19DFE0AC04458B173 /* beach_sunset_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 3686E047798973D3FCC0501B /* beach_sunset_subject.cube */; };
 		00A974865CA9B894E440B9A7 /* TripPhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC35EAFBC9BE7EE3FC373CC5 /* TripPhotoStore.swift */; };
 		0146BBB4C64D3C9C1150F9C2 /* ExpenseEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB25763AE4406C2D60051EA1 /* ExpenseEditorModel.swift */; };
 		084341849FD5CF8A0465752B /* AppError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7507D9BBF4F306B88B3A8C /* AppError.swift */; };
@@ -126,6 +130,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		527845DC8831B8DFDE6452C2 /* PhotoFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFilter.swift; sourceTree = "<group>"; };
+		70A79EF96077010338606A76 /* PhotoFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFilterTests.swift; sourceTree = "<group>"; };
+		AC5734CDF1E45DF98C80C0FF /* beach_sunset.cube */ = {isa = PBXFileReference; lastKnownFileType = text; path = beach_sunset.cube; sourceTree = "<group>"; };
+		3686E047798973D3FCC0501B /* beach_sunset_subject.cube */ = {isa = PBXFileReference; lastKnownFileType = text; path = beach_sunset_subject.cube; sourceTree = "<group>"; };
 		00B9A6AAF98E606A8E12E62F /* TripModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModels.swift; sourceTree = "<group>"; };
 		02D8A80AE58B1308F9362072 /* InMemoryBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryBackend.swift; sourceTree = "<group>"; };
 		033ACDE356AAF935E5F6EAED /* TripGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripGuideView.swift; sourceTree = "<group>"; };
@@ -246,6 +254,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		D2728983F1F4584947D4B446 /* Filters */ = {
+			isa = PBXGroup;
+			children = (
+				AC5734CDF1E45DF98C80C0FF /* beach_sunset.cube */,
+				3686E047798973D3FCC0501B /* beach_sunset_subject.cube */,
+			);
+			path = Filters;
+			sourceTree = "<group>";
+		};
 		02C8537C24263D0A8179EBC1 /* Location */ = {
 			isa = PBXGroup;
 			children = (
@@ -270,6 +287,7 @@
 			children = (
 				520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */,
 				A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */,
+				70A79EF96077010338606A76 /* PhotoFilterTests.swift */,
 				E5D3A83634C993BB873C9435 /* PhotoLibrarySaveSmokeTests.swift */,
 				2E0EA06D9ADCEA32B48E9825 /* TripPhotoStoreTests.swift */,
 				75550AC4110654D6533E6471 /* Domain */,
@@ -380,6 +398,7 @@
 		64054D455F58EFB75F7644F2 /* Photos */ = {
 			isa = PBXGroup;
 			children = (
+				527845DC8831B8DFDE6452C2 /* PhotoFilter.swift */,
 				AC35EAFBC9BE7EE3FC373CC5 /* TripPhotoStore.swift */,
 				15438CA106A8F54EC1520B1E /* TripPhotosView.swift */,
 			);
@@ -423,6 +442,7 @@
 			isa = PBXGroup;
 			children = (
 				B90AC8A19D38D2A31731628B /* Assets.xcassets */,
+				D2728983F1F4584947D4B446 /* Filters */,
 				672EC72053E118C1A12DFAB2 /* Localizable.xcstrings */,
 				9294509F5E9B1595E8918BBB /* PrivacyInfo.xcprivacy */,
 			);
@@ -772,6 +792,8 @@
 				9538F70B843D26919B9F0405 /* Assets.xcassets in Resources */,
 				64A3D8A233DA4DC922F5B050 /* Localizable.xcstrings in Resources */,
 				3A2D0819A89782881A93E212 /* PrivacyInfo.xcprivacy in Resources */,
+				0E577F0C763F90B4E0CFAD04 /* beach_sunset.cube in Resources */,
+				807C61A19DFE0AC04458B173 /* beach_sunset_subject.cube in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -875,6 +897,7 @@
 				E88CEBF9B5CE9FFCCF02DD15 /* TripGuideView.swift in Sources */,
 				15BE214C8D6726FF7EA39E49 /* TripModels.swift in Sources */,
 				00A974865CA9B894E440B9A7 /* TripPhotoStore.swift in Sources */,
+				B0AC57131BD41C3E2285CCDE /* PhotoFilter.swift in Sources */,
 				CC523CAAC34D6B518F6CAA50 /* TripPhotosView.swift in Sources */,
 				7FECBD6E627F699421BC1124 /* TripPlaces.swift in Sources */,
 				5C5DE3855C6EC9357BB250BF /* TripSettingsView.swift in Sources */,
@@ -898,6 +921,7 @@
 				A28326C2D96EEED719FDC696 /* RideImportTests.swift in Sources */,
 				6AC224688BE886242BB27CC8 /* SyncEngineTests.swift in Sources */,
 				C872AB69E112C3EB458AB695 /* TripPhotoStoreTests.swift in Sources */,
+				33576E26FCAD7DE1DBBA6F38 /* PhotoFilterTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

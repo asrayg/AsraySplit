@@ -3,28 +3,50 @@ import PhotosUI
 import SwiftUI
 
 /// Saves photos into the user's Photos library (add-only permission), full quality where available.
+/// With `filtered`, each photo is saved as a full-resolution copy with the album filter applied
+/// (subject and background graded separately) instead of the unfiltered original.
 @MainActor
-func saveTripPhotosToLibrary(_ photos: [TripPhoto], app: AppModel) async {
+func saveTripPhotosToLibrary(_ photos: [TripPhoto], app: AppModel, filtered: Bool = false) async {
     guard !photos.isEmpty else { return }
     guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else {
         app.show(Toast(message: String(localized: "Allow adding photos in Settings to save them."), style: .warning))
         return
     }
     var urls: [URL] = []
+    var temporary: [URL] = []
     var reduced = 0
+    var failed = 0
     for photo in photos {
-        let file = await app.env.photos.fileForSaving(photo)
-        urls.append(file.url)
-        if !file.isFull { reduced += 1 }
+        if filtered {
+            guard let file = await app.env.photos.filteredFileForSaving(photo) else { failed += 1; continue }
+            urls.append(file.url)
+            temporary.append(file.url)
+            if !file.isFull { reduced += 1 }
+        } else {
+            let file = await app.env.photos.fileForSaving(photo)
+            urls.append(file.url)
+            if !file.isFull { reduced += 1 }
+        }
+    }
+    defer { for url in temporary { try? FileManager.default.removeItem(at: url) } }
+    guard !urls.isEmpty else {
+        app.show(Toast(message: String(localized: "Couldn't apply the filter. Try saving without it."), style: .warning))
+        return
     }
     do {
         try await PHPhotoLibrary.shared().performChanges {
             for url in urls { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil) }
         }
-        let saved = urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")
+        let saved: String
+        if filtered {
+            saved = urls.count == 1 ? String(localized: "Saved with the filter.") : String(localized: "Saved \(urls.count) filtered photos to your library.")
+        } else {
+            saved = urls.count == 1 ? String(localized: "Saved to your library.") : String(localized: "Saved \(urls.count) photos to your library.")
+        }
         // Photos added before full-quality saving, or whose full copy hasn't uploaded yet, only exist as album copies.
-        let note = reduced == 0 ? "" : " " + String(localized: "\(reduced) only available in album quality.")
-        app.show(Toast(message: saved + note, style: reduced == 0 ? .success : .info))
+        var note = reduced == 0 ? "" : " " + String(localized: "\(reduced) only available in album quality.")
+        if failed > 0 { note += " " + String(localized: "\(failed) couldn't be filtered.") }
+        app.show(Toast(message: saved + note, style: reduced == 0 && failed == 0 ? .success : .info))
     } catch {
         app.report(error)
     }
@@ -44,6 +66,7 @@ struct TripPhotosView: View {
     @State private var selecting = false
     @State private var selection: Set<UUID> = []
     @State private var saving = false
+    @State private var savingFiltered = false
 
     private var album: TripPhotoStore { app.env.photos }
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 2)]
@@ -100,9 +123,20 @@ struct TripPhotosView: View {
                     }
                     .buttonStyle(.bordered)
                     Spacer()
+                    if album.filtersAvailable {
+                        Button { Task { await save(photos.filter { selection.contains($0.id) }, filtered: true) } } label: {
+                            Group {
+                                if savingFiltered { ProgressView() } else { Label("With filter", systemImage: "wand.and.stars") }
+                            }
+                            .font(.headline)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(selection.isEmpty || saving)
+                        .accessibilityLabel(Text(selection.isEmpty ? "Save with filter" : "Save \(selection.count) with filter"))
+                    }
                     Button { Task { await save(photos.filter { selection.contains($0.id) }) } } label: {
                         Group {
-                            if saving { ProgressView() } else {
+                            if saving && !savingFiltered { ProgressView() } else {
                                 Label(selection.isEmpty ? "Save to Photos" : "Save \(selection.count) to Photos", systemImage: "square.and.arrow.down")
                             }
                         }
@@ -130,16 +164,19 @@ struct TripPhotosView: View {
         .fullScreenCover(item: $viewing) { photo in
             PhotoViewer(photos: photos, start: photo)
         }
+        // Backfill filter previews for photos added before previews existed (no-op when turned off).
+        .task(id: photos.count) { album.ensurePreviews(photos.map(\.id)) }
     }
 
     private func toggle(_ id: UUID) {
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
     }
 
-    private func save(_ photos: [TripPhoto]) async {
+    private func save(_ photos: [TripPhoto], filtered: Bool = false) async {
         saving = true
-        defer { saving = false }
-        await saveTripPhotosToLibrary(photos, app: app)
+        savingFiltered = filtered
+        defer { saving = false; savingFiltered = false }
+        await saveTripPhotosToLibrary(photos, app: app, filtered: filtered)
         if selecting { selecting = false; selection = [] }
     }
 
@@ -235,6 +272,7 @@ struct PhotoViewer: View {
     @State private var current: UUID
     @State private var dragY: CGFloat = 0
     @State private var zoomed = false
+    @State private var showFilter = false
 
     init(photos: [TripPhoto], start: TripPhoto) {
         self.photos = photos
@@ -250,7 +288,7 @@ struct PhotoViewer: View {
             Color.black.opacity(1 - min(0.7, Double(abs(dragY)) / 500)).ignoresSafeArea()
             TabView(selection: $current) {
                 ForEach(photos) { item in
-                    PhotoZoomView(url: app.env.photos.fileURL(item.id), zoomed: $zoomed, dragY: $dragY) { dismiss() }
+                    PhotoZoomView(url: displayURL(item.id), zoomed: $zoomed, dragY: $dragY) { dismiss() }
                         .tag(item.id)
                 }
             }
@@ -263,6 +301,13 @@ struct PhotoViewer: View {
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 30)) }
                         .accessibilityLabel(Text("Close"))
                     Spacer()
+                    if app.env.photos.hasPreview(current) {
+                        // Before/after: the local low-res filter preview.
+                        Button { showFilter.toggle() } label: {
+                            Image(systemName: showFilter ? "wand.and.stars.inverse" : "wand.and.stars").font(.system(size: 24))
+                        }
+                        .accessibilityLabel(Text(showFilter ? "Show original" : "Preview filter"))
+                    }
                     Button { Task { await saveTripPhotosToLibrary([photo], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
                         .accessibilityLabel(Text("Save to Photos"))
                     ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 24)) }
@@ -281,6 +326,10 @@ struct PhotoViewer: View {
         }
         .background(ClearBackground())
         .statusBarHidden()
+    }
+
+    private func displayURL(_ id: UUID) -> URL {
+        showFilter && app.env.photos.hasPreview(id) ? app.env.photos.previewFileURL(id) : app.env.photos.fileURL(id)
     }
 }
 
@@ -314,6 +363,7 @@ private struct PhotoZoomView: UIViewRepresentable {
         scroll.backgroundColor = .clear
 
         let imageView = UIImageView(image: UIImage(contentsOfFile: url.path))
+        context.coordinator.loadedURL = url
         imageView.contentMode = .scaleAspectFit
         imageView.isUserInteractionEnabled = true
         scroll.addSubview(imageView)
@@ -332,6 +382,10 @@ private struct PhotoZoomView: UIViewRepresentable {
 
     func updateUIView(_ scroll: UIScrollView, context: Context) {
         context.coordinator.parent = self
+        if context.coordinator.loadedURL != url, let imageView = context.coordinator.imageView {
+            context.coordinator.loadedURL = url
+            imageView.image = UIImage(contentsOfFile: url.path)
+        }
         DispatchQueue.main.async {
             guard let imageView = context.coordinator.imageView, scroll.zoomScale == 1, imageView.frame.size != scroll.bounds.size else { return }
             imageView.frame = scroll.bounds
@@ -343,6 +397,7 @@ private struct PhotoZoomView: UIViewRepresentable {
         var parent: PhotoZoomView
         weak var imageView: UIImageView?
         weak var dismissPan: UIPanGestureRecognizer?
+        var loadedURL: URL?
 
         init(_ parent: PhotoZoomView) { self.parent = parent }
 

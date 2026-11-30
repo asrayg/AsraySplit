@@ -94,3 +94,23 @@ privacy manifest, privacy/terms/support pages (`web/`).
   (`#if canImport(FoundationModels)`); it is not exercised by tests on the Xcode 15.2 machine.
 - **Backend:** project `djbpwnjzkfvnkmjcdzii`; all migrations applied; functions exchange-rates, delete-account,
   maintenance, email-unsubscribe deployed. scan-receipt not deployed (not used).
+
+## Photo filter: Beach Sunset (2026-11-30)
+
+- **Workflow:** Apple's on-device subject model (`VNGenerateForegroundInstanceMaskRequest`, iOS 17, the "Lift
+  subject" model) finds 0…n subjects on a ≤1536 px copy; the mask is scaled to the full image.
+  `beach_sunset_subject.cube` grades the subject, `beach_sunset.cube` grades everything else, blended through the
+  soft mask (`CIBlendWithMask`). No subject (or the model is unavailable) → `beach_sunset.cube` on the whole photo.
+  LUTs live in `AsraySplit/Resources/Filters`, parsed by `CubeLUT` (33³, 0…1 domain), applied in sRGB.
+  Code: `Features/Photos/PhotoFilter.swift`.
+- **Previews:** each album photo gets a local, never-uploaded ≤1024 px filtered copy (`<id>-filtered.jpg`), made
+  by one background worker after import, nearby receive, or server download, and backfilled when the album opens.
+  The viewer's wand button flips between original and preview. Settings → Photos → "Filter previews" (default on)
+  stops making them and deletes existing ones.
+- **Save with filter:** in selection mode, "With filter" (left of "Save N to Photos") fetches the best original
+  (this phone's full copy, else Supabase's full-quality copy, else album copy), renders it filtered at full
+  resolution to a temp file, saves that to Photos and deletes the temp file. Stored originals are never modified.
+- **Tests:** `AsraySplitTests/PhotoFilterTests.swift` (parsing, subject/background grading with injected masks,
+  no-subject fallback, full-res vs preview sizes, preview toggle, filtered save). Not yet run: no macOS/Xcode in
+  the environment where this was written. Run the iOS suite before merging. The Vision model itself is not
+  exercised by unit tests (simulator support varies); check it on a device.
