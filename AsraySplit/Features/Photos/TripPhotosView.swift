@@ -166,11 +166,17 @@ struct TripPhotosView: View {
 
     private func importItems(_ items: [PhotosPickerItem]) async {
         defer { app.eggs.photosAdded(items.count) }
+        var skipped = 0
         // Load in small batches to keep memory flat with hundreds of photos.
         for batch in stride(from: 0, to: items.count, by: 8).map({ Array(items[$0..<min($0 + 8, items.count)]) }) {
             var datas: [Data] = []
             for item in batch { if let data = try? await item.loadTransferable(type: Data.self) { datas.append(data) } }
-            await album.add(datas, tripID: tripID)
+            let result = await album.importOriginals(datas, tripID: tripID)
+            skipped += result.duplicates
+        }
+        if skipped > 0 {
+            app.show(Toast(message: skipped == 1 ? String(localized: "You already added that photo — skipped.")
+                                                  : String(localized: "You already added \(skipped) of these — skipped."), style: .info))
         }
     }
 }
@@ -193,12 +199,12 @@ private struct PhotoThumb: View {
             .clipped()
             .overlay(alignment: .topTrailing) {
                 // Who added it.
-                Text(initials(of: photo.uploaderName))
-                    .font(.system(size: 10, weight: .bold))
+                Text(photo.uploaderName)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
                     .foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background(Color.brand, in: Circle())
-                    .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.black.opacity(0.35), in: Capsule())
                     .padding(4)
             }
             .overlay(alignment: .bottomLeading) {
@@ -286,60 +292,105 @@ private struct ClearBackground: UIViewRepresentable {
     }
 }
 
-@MainActor
-private struct PhotoZoomView: View {
+/// Native zooming (UIScrollView, like the Photos app): pinch, double-tap to zoom in/out, pan while zoomed.
+/// When not zoomed, a vertical drag moves the photo and a long enough drag closes the viewer.
+private struct PhotoZoomView: UIViewRepresentable {
     let url: URL
     @Binding var zoomed: Bool
     @Binding var dragY: CGFloat
     let onClose: () -> Void
-    @State private var scale: CGFloat = 1
-    @State private var base: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var lastOffset: CGSize = .zero
 
-    var body: some View {
-        GeometryReader { geo in
-            if let image = UIImage(contentsOfFile: url.path) {
-                Image(uiImage: image).resizable().scaledToFit()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .scaleEffect(scale)
-                    .offset(offset)
-                    .gesture(
-                        MagnifyGesture()
-                            .onChanged { scale = max(1, min(6, base * $0.magnification)); zoomed = scale > 1.01 }
-                            .onEnded { _ in
-                                base = scale
-                                if scale <= 1.01 { reset() }
-                            }
-                    )
-                    .simultaneousGesture(
-                        DragGesture()
-                            .onChanged { value in
-                                if scale > 1.01 {
-                                    offset = CGSize(width: lastOffset.width + value.translation.width, height: lastOffset.height + value.translation.height)
-                                } else if abs(value.translation.height) > abs(value.translation.width) {
-                                    dragY = value.translation.height
-                                }
-                            }
-                            .onEnded { value in
-                                if scale > 1.01 { lastOffset = offset; return }
-                                if abs(value.translation.height) > 120 || abs(value.predictedEndTranslation.height) > 300, abs(value.translation.height) > abs(value.translation.width) {
-                                    onClose()
-                                } else {
-                                    withAnimation(.spring(duration: 0.25)) { dragY = 0 }
-                                }
-                            }
-                    )
-                    .onTapGesture(count: 2) {
-                        withAnimation(.spring(duration: 0.25)) {
-                            if scale > 1.01 { reset() } else { scale = 2.5; base = 2.5; zoomed = true }
-                        }
-                    }
-            }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.delegate = context.coordinator
+        scroll.minimumZoomScale = 1
+        scroll.maximumZoomScale = 6
+        scroll.bouncesZoom = true
+        scroll.showsVerticalScrollIndicator = false
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.backgroundColor = .clear
+
+        let imageView = UIImageView(image: UIImage(contentsOfFile: url.path))
+        imageView.contentMode = .scaleAspectFit
+        imageView.isUserInteractionEnabled = true
+        scroll.addSubview(imageView)
+        context.coordinator.imageView = imageView
+
+        let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTapped(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        scroll.addGestureRecognizer(doubleTap)
+
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned(_:)))
+        pan.delegate = context.coordinator
+        scroll.addGestureRecognizer(pan)
+        context.coordinator.dismissPan = pan
+        return scroll
+    }
+
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.parent = self
+        DispatchQueue.main.async {
+            guard let imageView = context.coordinator.imageView, scroll.zoomScale == 1, imageView.frame.size != scroll.bounds.size else { return }
+            imageView.frame = scroll.bounds
+            scroll.contentSize = scroll.bounds.size
         }
     }
 
-    private func reset() {
-        withAnimation(.spring(duration: 0.25)) { scale = 1; base = 1; offset = .zero; lastOffset = .zero; zoomed = false }
+    final class Coordinator: NSObject, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+        var parent: PhotoZoomView
+        weak var imageView: UIImageView?
+        weak var dismissPan: UIPanGestureRecognizer?
+
+        init(_ parent: PhotoZoomView) { self.parent = parent }
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            let isZoomed = scrollView.zoomScale > 1.01
+            if parent.zoomed != isZoomed { parent.zoomed = isZoomed }
+        }
+
+        @objc func doubleTapped(_ tap: UITapGestureRecognizer) {
+            guard let scroll = tap.view as? UIScrollView else { return }
+            if scroll.zoomScale > 1.01 {
+                scroll.setZoomScale(1, animated: true)
+            } else {
+                let point = tap.location(in: imageView)
+                let size = CGSize(width: scroll.bounds.width / 2.5, height: scroll.bounds.height / 2.5)
+                scroll.zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)
+            }
+        }
+
+        /// Swipe down (or up) to close, only when not zoomed.
+        @objc func panned(_ pan: UIPanGestureRecognizer) {
+            guard let scroll = pan.view as? UIScrollView, scroll.zoomScale <= 1.01 else { return }
+            let translation = pan.translation(in: scroll)
+            switch pan.state {
+            case .changed:
+                parent.dragY = translation.y
+            case .ended, .cancelled:
+                let velocity = pan.velocity(in: scroll).y
+                if abs(translation.y) > 120 || abs(velocity) > 900 {
+                    parent.onClose()
+                } else {
+                    withAnimation(.spring(duration: 0.25)) { parent.dragY = 0 }
+                }
+            default: break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard gesture === dismissPan, let pan = gesture as? UIPanGestureRecognizer, let scroll = pan.view as? UIScrollView else { return true }
+            let velocity = pan.velocity(in: scroll)
+            // Vertical drags when not zoomed; horizontal ones stay with the page swiper.
+            return scroll.zoomScale <= 1.01 && abs(velocity.y) > abs(velocity.x)
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            gesture === dismissPan && other is UIPinchGestureRecognizer
+        }
     }
 }

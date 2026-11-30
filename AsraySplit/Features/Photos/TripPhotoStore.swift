@@ -1,4 +1,5 @@
 import BackgroundTasks
+import CryptoKit
 import Foundation
 import ImageIO
 import MultipeerConnectivity
@@ -60,8 +61,24 @@ final class TripPhotoStore {
         nearby.onPhotoFile = { [weak self] id, url in self?.receivedFile(id, url) }
     }
 
+    /// Newest upload first (when it was added to the album, not when it was taken).
     func photos(for tripID: TripID) -> [TripPhoto] {
-        photos.values.filter { $0.tripId == tripID && hasFile($0.id) }.sorted { ($0.sortDate, $0.id.uuidString) < ($1.sortDate, $1.id.uuidString) }
+        photos.values.filter { $0.tripId == tripID && hasFile($0.id) }
+            .sorted { ($0.uploadDate, $0.id.uuidString) > ($1.uploadDate, $1.id.uuidString) }
+    }
+
+    /// Fingerprints of originals this phone already added: "tripID|sha256" → photo ID.
+    private var sourceHashes: [String: UUID] = [:]
+
+    nonisolated static func fingerprint(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    struct ImportResult: Sendable {
+        /// One ID per accepted original, in order (an existing ID for a repeat).
+        var ids: [UUID] = []
+        var added = 0
+        var duplicates = 0
     }
 
     func fileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased()).jpg") }
@@ -73,14 +90,24 @@ final class TripPhotoStore {
 
     /// Imports original image data (any format UIKit reads). Returns how many were added.
     @discardableResult
-    func add(_ originals: [Data], tripID: TripID) async -> Int { await addReturningIDs(originals, tripID: tripID).count }
+    func add(_ originals: [Data], tripID: TripID) async -> Int { await importOriginals(originals, tripID: tripID).added }
 
-    /// Same as `add`, returning the new photo IDs (used to post photos into chat).
-    func addReturningIDs(_ originals: [Data], tripID: TripID) async -> [UUID] {
+    /// Photo IDs for the originals (used to post photos into chat). A photo added before reuses its ID.
+    func addReturningIDs(_ originals: [Data], tripID: TripID) async -> [UUID] { await importOriginals(originals, tripID: tripID).ids }
+
+    /// Adds originals, skipping any this phone already added to the trip (same file bytes).
+    func importOriginals(_ originals: [Data], tripID: TripID) async -> ImportResult {
         importing += originals.count
         defer { importing -= originals.count }
+        var result = ImportResult()
         var added: [TripPhoto] = []
         for original in originals {
+            let key = "\(tripID.uuidString.lowercased())|\(Self.fingerprint(original))"
+            if let existing = sourceHashes[key], photos[existing] != nil, hasFile(existing) {
+                result.ids.append(existing)
+                result.duplicates += 1
+                continue
+            }
             guard let processed = await Task.detached(priority: .userInitiated, operation: { Self.prepare(original) }).value else { continue }
             let photo = TripPhoto(id: UUID(), tripId: tripID, uploaderId: userID, uploaderName: displayName.isEmpty ? "Me" : displayName,
                                   width: processed.width, height: processed.height, byteSize: processed.data.count,
@@ -93,7 +120,10 @@ final class TripPhotoStore {
                 }
                 photos[photo.id] = photo
                 pendingUpload.insert(photo.id)
+                sourceHashes[key] = photo.id
                 added.append(photo)
+                result.ids.append(photo.id)
+                result.added += 1
             } catch {
                 Log.app.error("Saving photo failed")
             }
@@ -102,7 +132,7 @@ final class TripPhotoStore {
         if let nearby { for peer in nearby.peers { sendPhotos(added, to: peer.id) } }
         scheduleOvernightSync()
         if onWiFi { Task { await sync(tripIDs: [tripID]) } }
-        return added.map(\.id)
+        return result
     }
 
     struct Prepared: Sendable {
@@ -300,7 +330,7 @@ final class TripPhotoStore {
 
     // MARK: Storage
 
-    private struct Index: Codable { var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]? }
+    private struct Index: Codable { var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]?; var sourceHashes: [String: UUID]? }
     private var indexURL: URL { directory.appending(path: "index.json") }
 
     private func write(_ data: Data, to url: URL) throws {
@@ -313,10 +343,11 @@ final class TripPhotoStore {
         photos = Dictionary(index.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         pendingUpload = Set(index.pending)
         pendingFullUpload = Set(index.pendingFull ?? [])
+        sourceHashes = index.sourceHashes ?? [:]
     }
 
     private func saveIndex() {
-        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload))) else { return }
+        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload), sourceHashes: sourceHashes)) else { return }
         try? write(data, to: indexURL)
     }
 

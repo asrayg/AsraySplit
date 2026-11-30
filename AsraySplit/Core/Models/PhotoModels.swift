@@ -16,6 +16,8 @@ struct TripPhoto: Codable, Hashable, Identifiable, Sendable {
     var objectPath: String { "\(tripId.uuidString.lowercased())/\(id.uuidString.lowercased()).jpg" }
     var fullObjectPath: String { "\(tripId.uuidString.lowercased())/\(id.uuidString.lowercased())-full.jpg" }
     var sortDate: Date { takenAt ?? createdAt ?? .distantPast }
+    /// When it was added to the album.
+    var uploadDate: Date { createdAt ?? takenAt ?? .distantPast }
 
     /// Limits shared with the `trip-photos` bucket and `register_trip_photo`.
     static let maxBytes = 15 * 1024 * 1024
