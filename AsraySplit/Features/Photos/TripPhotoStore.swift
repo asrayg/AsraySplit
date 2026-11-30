@@ -42,13 +42,37 @@ final class TripPhotoStore {
     /// True on Wi-Fi/Ethernet (unmetered, not Low Data Mode).
     private(set) var onWiFi = false
 
+    // Filter previews: a small local copy of each photo with the album filter applied (never uploaded).
+    static let filterPreviewsKey = "photos.filterPreviews"
+    static let previewDimension = 1024
+    /// Photos that have a filter preview on this phone.
+    private(set) var previewIDs: Set<UUID> = []
+    /// Photos waiting for a preview to be made.
+    private(set) var previewQueue: Set<UUID> = []
+    /// Settings → "Filter previews". Off: none are made and existing ones are deleted.
+    private(set) var filterPreviewsEnabled: Bool
+    /// Whether the app has a filter to apply (the bundled `.cube` files).
+    let filtersAvailable: Bool
+    private let defaults: UserDefaults
+    private let makeFilterRenderer: @Sendable () -> PhotoFilterRenderer?
+    @ObservationIgnored private var rendererTask: Task<PhotoFilterRenderer?, Never>?
+    @ObservationIgnored private var previewWorker: Task<Void, Never>?
+
     init(service: any PhotoService, nearby: NearbyMesh?,
-         directory: URL = URL.applicationSupportDirectory.appending(path: "TripPhotos")) {
+         directory: URL = URL.applicationSupportDirectory.appending(path: "TripPhotos"),
+         defaults: UserDefaults = .standard,
+         filtersAvailable: Bool = SubjectFilter.isBundled(),
+         filterRenderer: @escaping @Sendable () -> PhotoFilterRenderer? = { PhotoFilterRenderer.bundled() }) {
         self.service = service
         self.nearby = nearby
         self.directory = directory
+        self.defaults = defaults
+        self.filtersAvailable = filtersAvailable
+        self.makeFilterRenderer = filterRenderer
+        filterPreviewsEnabled = defaults.object(forKey: Self.filterPreviewsKey) as? Bool ?? true
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         loadIndex()
+        previewIDs = Set(photos.keys.filter { FileManager.default.fileExists(atPath: previewFileURL($0).path) })
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let wifi = path.status == .satisfied && !path.isExpensive && !path.isConstrained
             Task { @MainActor [weak self] in self?.networkChanged(wifi: wifi) }
@@ -83,6 +107,8 @@ final class TripPhotoStore {
 
     func fileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased()).jpg") }
     func fullFileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased())-full.jpg") }
+    /// Low-res filtered copy, local only.
+    func previewFileURL(_ id: UUID) -> URL { directory.appending(path: "\(id.uuidString.lowercased())-filtered.jpg") }
     func hasFile(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: fileURL(id).path) }
     func pendingCount(for tripID: TripID) -> Int { pendingUpload.filter { photos[$0]?.tripId == tripID }.count }
 
@@ -129,6 +155,7 @@ final class TripPhotoStore {
             }
         }
         saveIndex()
+        ensurePreviews(added.map(\.id))
         if let nearby { for peer in nearby.peers { sendPhotos(added, to: peer.id) } }
         scheduleOvernightSync()
         if onWiFi { Task { await sync(tripIDs: [tripID]) } }
@@ -233,6 +260,7 @@ final class TripPhotoStore {
             photo.byteSize = data.count
             photos[id] = photo
             saveIndex()
+            ensurePreviews([id])
         } catch {
             Log.app.error("Saving received photo failed")
         }
@@ -277,14 +305,16 @@ final class TripPhotoStore {
         }
         for tripID in tripIDs {
             guard let remote = try? await service.listPhotos(tripID: tripID) else { continue }
+            var downloaded: [UUID] = []
             for photo in remote {
                 if photos[photo.id] == nil || !hasFile(photo.id) {
                     guard let data = try? await service.downloadPhoto(photo), data.starts(with: [0xFF, 0xD8, 0xFF]) else { continue }
-                    try? write(data, to: fileURL(photo.id))
+                    if (try? write(data, to: fileURL(photo.id))) != nil { downloaded.append(photo.id) }
                 }
                 if !pendingUpload.contains(photo.id) { photos[photo.id] = photo }
             }
             saveIndex()
+            ensurePreviews(downloaded)
         }
     }
 
@@ -313,6 +343,86 @@ final class TripPhotoStore {
             return (full, true)
         }
         return (fileURL(photo.id), false)
+    }
+
+    /// A full-resolution filtered copy for saving: the best original (see `fileForSaving`, which fetches the
+    /// server's full-quality copy when this phone doesn't have it) with the subject and background graded
+    /// separately. Written to a temporary file the caller deletes. Nil if the filter isn't available or fails.
+    func filteredFileForSaving(_ photo: TripPhoto) async -> (url: URL, isFull: Bool)? {
+        guard let renderer = await filterRenderer() else { return nil }
+        let original = await fileForSaving(photo)
+        let target = FileManager.default.temporaryDirectory.appending(path: "\(photo.id.uuidString.lowercased())-filtered-\(UUID().uuidString).jpg")
+        let source = original.url
+        let output = await Task.detached(priority: .userInitiated) { try? renderer.render(imageAt: source, quality: 0.92) }.value
+        guard let output, (try? output.data.write(to: target, options: .atomic)) != nil else {
+            Log.app.error("Filtering photo for saving failed")
+            return nil
+        }
+        return (target, original.isFull)
+    }
+
+    // MARK: Filter previews
+
+    func hasPreview(_ id: UUID) -> Bool { previewIDs.contains(id) }
+
+    func setFilterPreviews(_ enabled: Bool) {
+        guard enabled != filterPreviewsEnabled else { return }
+        filterPreviewsEnabled = enabled
+        defaults.set(enabled, forKey: Self.filterPreviewsKey)
+        if enabled {
+            ensurePreviews(Array(photos.keys))
+        } else {
+            previewQueue = []
+            deletePreviews()
+        }
+    }
+
+    /// Queues previews for photos that don't have one yet. One background worker makes them, one at a time.
+    func ensurePreviews(_ ids: [UUID]) {
+        guard filterPreviewsEnabled, filtersAvailable else { return }
+        let wanted = ids.filter { !previewIDs.contains($0) && hasFile($0) }
+        guard !wanted.isEmpty else { return }
+        previewQueue.formUnion(wanted)
+        guard previewWorker == nil else { return }
+        previewWorker = Task { [weak self] in
+            await self?.runPreviewQueue()
+            self?.previewWorker = nil
+        }
+    }
+
+    /// Waits until queued previews are done (tests, and callers that need them).
+    func finishPreviews() async {
+        while let worker = previewWorker { await worker.value }
+    }
+
+    private func runPreviewQueue() async {
+        guard let renderer = await filterRenderer() else { previewQueue = []; return }
+        let size = Self.previewDimension
+        while filterPreviewsEnabled, let id = previewQueue.first {
+            let source = fileURL(id), target = previewFileURL(id)
+            let output = await Task.detached(priority: .utility) {
+                try? renderer.render(imageAt: source, maxPixelSize: size, quality: 0.8)
+            }.value
+            previewQueue.remove(id)
+            // Skip if turned off meanwhile or the photo was removed (wipe).
+            guard filterPreviewsEnabled, hasFile(id), let output else { continue }
+            if (try? write(output.data, to: target)) != nil { previewIDs.insert(id) }
+        }
+    }
+
+    private func filterRenderer() async -> PhotoFilterRenderer? {
+        guard filtersAvailable else { return nil }
+        if let rendererTask { return await rendererTask.value }
+        let make = makeFilterRenderer
+        // Parsing the two 33³ tables takes a moment; keep it off the main thread and do it once.
+        let task = Task.detached(priority: .utility) { make() }
+        rendererTask = task
+        return await task.value
+    }
+
+    private func deletePreviews() {
+        for id in previewIDs { try? FileManager.default.removeItem(at: previewFileURL(id)) }
+        previewIDs = []
     }
 
     // MARK: Viewing helpers
@@ -355,6 +465,8 @@ final class TripPhotoStore {
         photos = [:]
         pendingUpload = []
         pendingFullUpload = []
+        previewIDs = []
+        previewQueue = []
         thumbnails.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
