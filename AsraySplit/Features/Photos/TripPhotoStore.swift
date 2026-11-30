@@ -51,8 +51,15 @@ final class TripPhotoStore {
     private(set) var previewQueue: Set<UUID> = []
     /// Settings → "Filter previews". Off: none are made and existing ones are deleted.
     private(set) var filterPreviewsEnabled: Bool
-    /// Whether the app has a filter to apply (the bundled `.cube` files).
-    let filtersAvailable: Bool
+    /// The bundled looks (Beach Sunset, Rainforest, …); nil if they're missing.
+    let filterManifest: FilterManifest?
+    /// Whether the app has filters to apply.
+    var filtersAvailable: Bool { filterManifest != nil }
+    /// The look Apple's models picked for each photo (made with its preview, reused when saving full size).
+    private(set) var filterChoices: [UUID: String] = [:]
+    /// A 50% · B 75% · C 100%, used by the viewer and by "Save with filter".
+    private(set) var filterStrength: FilterStrength
+    static let filterStrengthKey = "photos.filterStrength"
     private let defaults: UserDefaults
     private let makeFilterRenderer: @Sendable () -> PhotoFilterRenderer?
     @ObservationIgnored private var rendererTask: Task<PhotoFilterRenderer?, Never>?
@@ -61,13 +68,14 @@ final class TripPhotoStore {
     init(service: any PhotoService, nearby: NearbyMesh?,
          directory: URL = URL.applicationSupportDirectory.appending(path: "TripPhotos"),
          defaults: UserDefaults = .standard,
-         filtersAvailable: Bool = SubjectFilter.isBundled(),
+         filterManifest: FilterManifest? = FilterManifest.bundled(),
          filterRenderer: @escaping @Sendable () -> PhotoFilterRenderer? = { PhotoFilterRenderer.bundled() }) {
         self.service = service
         self.nearby = nearby
         self.directory = directory
         self.defaults = defaults
-        self.filtersAvailable = filtersAvailable
+        self.filterManifest = filterManifest
+        filterStrength = FilterStrength(rawValue: defaults.integer(forKey: Self.filterStrengthKey)) ?? .c
         self.makeFilterRenderer = filterRenderer
         filterPreviewsEnabled = defaults.object(forKey: Self.filterPreviewsKey) as? Bool ?? true
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -348,12 +356,21 @@ final class TripPhotoStore {
     /// A full-resolution filtered copy for saving: the best original (see `fileForSaving`, which fetches the
     /// server's full-quality copy when this phone doesn't have it) with the subject and background graded
     /// separately. Written to a temporary file the caller deletes. Nil if the filter isn't available or fails.
-    func filteredFileForSaving(_ photo: TripPhoto) async -> (url: URL, isFull: Bool)? {
+    /// Uses the look already picked for this photo's preview (else picks one now) at `strength` (default: the chosen A/B/C).
+    func filteredFileForSaving(_ photo: TripPhoto, strength: FilterStrength? = nil) async -> (url: URL, isFull: Bool)? {
         guard let renderer = await filterRenderer() else { return nil }
         let original = await fileForSaving(photo)
         let target = FileManager.default.temporaryDirectory.appending(path: "\(photo.id.uuidString.lowercased())-filtered-\(UUID().uuidString).jpg")
         let source = original.url
-        let output = await Task.detached(priority: .userInitiated) { try? renderer.render(imageAt: source, quality: 0.92) }.value
+        let filterID = filterChoices[photo.id]
+        let amount = strength ?? filterStrength
+        let output = await Task.detached(priority: .userInitiated) {
+            try? renderer.render(imageAt: source, quality: 0.92, filterID: filterID, strength: amount)
+        }.value
+        if let output, filterChoices[photo.id] == nil {
+            filterChoices[photo.id] = output.filterID
+            saveIndex()
+        }
         guard let output, (try? output.data.write(to: target, options: .atomic)) != nil else {
             Log.app.error("Filtering photo for saving failed")
             return nil
@@ -364,6 +381,16 @@ final class TripPhotoStore {
     // MARK: Filter previews
 
     func hasPreview(_ id: UUID) -> Bool { previewIDs.contains(id) }
+
+    /// Display name of the look picked for a photo, e.g. "Rainforest".
+    func filterName(for id: UUID) -> String? {
+        filterChoices[id].flatMap { filterManifest?.definition($0)?.name }
+    }
+
+    func setFilterStrength(_ strength: FilterStrength) {
+        filterStrength = strength
+        defaults.set(strength.rawValue, forKey: Self.filterStrengthKey)
+    }
 
     func setFilterPreviews(_ enabled: Bool) {
         guard enabled != filterPreviewsEnabled else { return }
@@ -401,12 +428,17 @@ final class TripPhotoStore {
         while filterPreviewsEnabled, let id = previewQueue.first {
             let source = fileURL(id), target = previewFileURL(id)
             let output = await Task.detached(priority: .utility) {
-                try? renderer.render(imageAt: source, maxPixelSize: size, quality: 0.8)
+                // Previews are full strength; the viewer fades them over the original for A/B.
+                try? renderer.render(imageAt: source, maxPixelSize: size, quality: 0.8, strength: .c)
             }.value
             previewQueue.remove(id)
             // Skip if turned off meanwhile or the photo was removed (wipe).
             guard filterPreviewsEnabled, hasFile(id), let output else { continue }
-            if (try? write(output.data, to: target)) != nil { previewIDs.insert(id) }
+            if (try? write(output.data, to: target)) != nil {
+                previewIDs.insert(id)
+                filterChoices[id] = output.filterID
+                saveIndex()
+            }
         }
     }
 
@@ -421,6 +453,7 @@ final class TripPhotoStore {
     }
 
     private func deletePreviews() {
+        // The picked look stays (it's tiny and keeps full-size saves consistent).
         for id in previewIDs { try? FileManager.default.removeItem(at: previewFileURL(id)) }
         previewIDs = []
     }
@@ -440,7 +473,10 @@ final class TripPhotoStore {
 
     // MARK: Storage
 
-    private struct Index: Codable { var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]?; var sourceHashes: [String: UUID]? }
+    private struct Index: Codable {
+        var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]?; var sourceHashes: [String: UUID]?
+        var filterChoices: [UUID: String]?
+    }
     private var indexURL: URL { directory.appending(path: "index.json") }
 
     private func write(_ data: Data, to url: URL) throws {
@@ -454,10 +490,12 @@ final class TripPhotoStore {
         pendingUpload = Set(index.pending)
         pendingFullUpload = Set(index.pendingFull ?? [])
         sourceHashes = index.sourceHashes ?? [:]
+        filterChoices = index.filterChoices ?? [:]
     }
 
     private func saveIndex() {
-        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload), sourceHashes: sourceHashes)) else { return }
+        guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload),
+                                                              sourceHashes: sourceHashes, filterChoices: filterChoices)) else { return }
         try? write(data, to: indexURL)
     }
 
@@ -467,6 +505,7 @@ final class TripPhotoStore {
         pendingFullUpload = []
         previewIDs = []
         previewQueue = []
+        filterChoices = [:]
         thumbnails.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

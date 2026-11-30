@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "labelWeight": 0.3,
+  "weights": {
+    "luma": 2,
+    "warmth": 4,
+    "green": 6,
+    "chroma": 3,
+    "bright": 3,
+    "subjectLuma": 1,
+    "subjectWarmth": 2
+  },
+  "filters": [
+    {
+      "id": "beach_sunset",
+      "name": "Beach Sunset",
+      "subjectLUT": "beach_sunset_subject",
+      "backgroundLUT": "beach_sunset",
+      "keywords": {
+        "beach": 1,
+        "sand": 1,
+        "ocean": 1,
+        "sea": 0.8,
+        "shore": 1,
+        "coast": 1,
+        "sunset": 1,
+        "sunrise": 1,
+        "lake": 0.6,
+        "water": 0.5,
+        "palm": 0.8,
+        "desert": 0.8,
+        "dune": 0.8,
+        "pool": 0.5
+      },
+      "reference": {
+        "background": {
+          "luma": 0.55,
+          "warmth": 0.16,
+          "green": -0.03,
+          "chroma": 0.22,
+          "bright": 0.1
+        },
+        "subject": {
+          "luma": 0.45,
+          "warmth": 0.13,
+          "green": -0.02,
+          "chroma": 0.15,
+          "bright": 0.02
+        },
+        "subjectArea": 0.3
+      },
+      "referenceEstimated": true
+    },
+    {
+      "id": "rainforest",
+      "name": "Rainforest",
+      "subjectLUT": "rainforest_subject",
+      "backgroundLUT": "rainforest",
+      "keywords": {
+        "forest": 1,
+        "jungle": 1,
+        "tree": 0.8,
+        "foliage": 1,
+        "plant": 0.6,
+        "grass": 0.8,
+        "mountain": 0.8,
+        "hill": 0.7,
+        "hiking": 0.8,
+        "park": 0.6,
+        "garden": 0.6,
+        "field": 0.6,
+        "leaf": 0.6,
+        "vegetation": 1,
+        "outdoor": 0.2
+      },
+      "reference": {
+        "background": {
+          "luma": 0.5895,
+          "warmth": 0.052,
+          "green": 0.0552,
+          "chroma": 0.1539,
+          "bright": 0.0919
+        },
+        "subject": {
+          "luma": 0.3461,
+          "warmth": 0.1013,
+          "green": -0.0225,
+          "chroma": 0.1165,
+          "bright": 0.0042
+        },
+        "subjectArea": 0.3964
+      }
+    },
+    {
+      "id": "nightlife",
+      "name": "Nightlife",
+      "subjectLUT": "nightlife_subject",
+      "backgroundLUT": "nightlife",
+      "keywords": {
+        "night": 1,
+        "nightclub": 1,
+        "club": 0.8,
+        "concert": 1,
+        "party": 1,
+        "bar": 0.8,
+        "stage": 0.8,
+        "neon": 1,
+        "dance": 0.8,
+        "crowd": 0.6,
+        "disco": 1,
+        "pub": 0.8,
+        "lounge": 0.7,
+        "fireworks": 0.8
+      },
+      "reference": {
+        "background": {
+          "luma": 0.3756,
+          "warmth": 0.1141,
+          "green": -0.0694,
+          "chroma": 0.1731,
+          "bright": 0.0006
+        },
+        "subject": {
+          "luma": 0.1775,
+          "warmth": 0.1439,
+          "green": -0.097,
+          "chroma": 0.1769,
+          "bright": 0.0
+        },
+        "subjectArea": 0.5651
+      }
+    },
+    {
+      "id": "snow_day",
+      "name": "Snow Day",
+      "subjectLUT": "snow_day_subject",
+      "backgroundLUT": "snow_day",
+      "keywords": {
+        "snow": 1,
+        "winter": 1,
+        "ice": 0.8,
+        "frost": 1,
+        "ski": 0.8,
+        "fog": 0.6,
+        "overcast": 0.5,
+        "dog": 0.6,
+        "cat": 0.6,
+        "pet": 0.6,
+        "animal": 0.4,
+        "puppy": 0.6,
+        "kitten": 0.6,
+        "interior": 0.2
+      },
+      "reference": {
+        "background": {
+          "luma": 0.5208,
+          "warmth": 0.0393,
+          "green": 0.0043,
+          "chroma": 0.0575,
+          "bright": 0.1144
+        },
+        "subject": {
+          "luma": 0.2658,
+          "warmth": 0.0836,
+          "green": -0.0113,
+          "chroma": 0.0862,
+          "bright": 0.0102
+        },
+        "subjectArea": 0.1961
+      }
+    }
+  ]
+}

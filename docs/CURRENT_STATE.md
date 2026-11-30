@@ -95,22 +95,29 @@ privacy manifest, privacy/terms/support pages (`web/`).
 - **Backend:** project `djbpwnjzkfvnkmjcdzii`; all migrations applied; functions exchange-rates, delete-account,
   maintenance, email-unsubscribe deployed. scan-receipt not deployed (not used).
 
-## Photo filter: Beach Sunset (2026-11-30)
+## Photo filters: automatic look per photo (2026-11-30)
 
-- **Workflow:** Apple's on-device subject model (`VNGenerateForegroundInstanceMaskRequest`, iOS 17, the "Lift
-  subject" model) finds any number of subjects (0, 1, 2, 6, …; all merged into one mask) on a ≤1536 px copy; the mask is scaled to the full image.
-  `beach_sunset_subject.cube` grades the subject, `beach_sunset.cube` grades everything else, blended through the
-  soft mask (`CIBlendWithMask`). No subject (or the model is unavailable) → `beach_sunset.cube` on the whole photo.
-  LUTs live in `AsraySplit/Resources/Filters`, parsed by `CubeLUT` (33³, 0…1 domain), applied in sRGB.
-  Code: `Features/Photos/PhotoFilter.swift`.
-- **Previews:** each album photo gets a local, never-uploaded ≤1024 px filtered copy (`<id>-filtered.jpg`), made
-  by one background worker after import, nearby receive, or server download, and backfilled when the album opens.
-  The viewer's wand button flips between original and preview. Settings → Photos → "Filter previews" (default on)
-  stops making them and deletes existing ones.
-- **Save with filter:** in selection mode, "With filter" (left of "Save N to Photos") fetches the best original
-  (this phone's full copy, else Supabase's full-quality copy, else album copy), renders it filtered at full
-  resolution to a temp file, saves that to Photos and deletes the temp file. Stored originals are never modified.
-- **Tests:** `AsraySplitTests/PhotoFilterTests.swift` (parsing, subject/background grading with injected masks,
-  no-subject fallback, full-res vs preview sizes, preview toggle, filtered save). Not yet run: no macOS/Xcode in
-  the environment where this was written. Run the iOS suite before merging. The Vision model itself is not
-  exercised by unit tests (simulator support varies); check it on a device.
+- **Looks:** four, each a pair of 33³ LUTs (subject + everything else) in `AsraySplit/Resources/Filters`, listed in
+  `photo_filters.json`: Beach Sunset (supplied .cube files), Rainforest, Nightlife and Snow Day. The last three were
+  fitted from the G7X before/after sets: each pair was aligned (SIFT + similarity transform), split into subject vs
+  background with GrabCut masks (mask edges excluded), and fitted as a luminance tone curve + colour matrix plus
+  local corrections only near colours present in the photo. Without that limit, unseen colours went wild (blue
+  → black). Mean error vs the hand edits (0–255): rainforest 6.7/6.8 (subject/background), nightlife 10.6/4.8,
+  snow day 9.6/11.8. A LUT reproduces colour and tone only, not the sharpening in the nightlife edit or local
+  dodging/vignettes. The before/after photos are not in the repo (personal photos, public repo).
+- **Picking the look:** on the phone, Apple's subject model (`VNGenerateForegroundInstanceMaskRequest`, any number of
+  subjects, all merged into one mask) and scene classifier (`VNClassifyImageRequest`) run on a ≤1536 px copy.
+  `FilterSelector` scores each look by distance between the photo's background/subject colour profile (64×64:
+  luma, warmth, green, chroma, highlights) and the set's "before" photo, plus classifier labels matching the look's
+  keywords (whole words, capped). The Beach Sunset profile is estimated (no "before" photo available). Checked:
+  each set's full uncropped "before" picks its own look from colour alone.
+- **Rendering:** background LUT on the whole photo, subject LUT through the soft subject mask; no subject → background
+  LUT only. Strength A 50% / B 75% / C 100% mixes each LUT with "no change" in sRGB.
+- **Previews:** local ≤1024 px, full strength, never uploaded; the picked look is stored per photo and reused for the
+  full-size save. Settings → Photos → "Filter previews" (default on) stops making them and deletes them.
+- **Viewer:** the wand button shows the filter. The bottom shows "Auto: <look>" and A · 50% / B · 75% / C · 100%
+  (the preview faded over the original at that strength). The save button then saves the filtered full-size photo.
+- **Selection:** "With filter <letter>" (left of "Save N to Photos") renders the best original (Supabase full-quality
+  copy if needed) at full resolution with each photo's look and the chosen strength. Originals are never modified.
+- **Tests:** `AsraySplitTests/PhotoFilterTests.swift`. Not yet run: no macOS/Xcode where this was written. The real
+  Vision models are not exercised by unit tests (fakes are injected); check them on a device.

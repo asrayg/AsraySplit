@@ -126,13 +126,13 @@ struct TripPhotosView: View {
                     if album.filtersAvailable {
                         Button { Task { await save(photos.filter { selection.contains($0.id) }, filtered: true) } } label: {
                             Group {
-                                if savingFiltered { ProgressView() } else { Label("With filter", systemImage: "wand.and.stars") }
+                                if savingFiltered { ProgressView() } else { Label("With filter \(album.filterStrength.letter)", systemImage: "wand.and.stars") }
                             }
                             .font(.headline)
                         }
                         .buttonStyle(.bordered)
                         .disabled(selection.isEmpty || saving)
-                        .accessibilityLabel(Text(selection.isEmpty ? "Save with filter" : "Save \(selection.count) with filter"))
+                        .accessibilityLabel(Text(selection.isEmpty ? "Save with filter" : "Save \(selection.count) with filter at \(album.filterStrength.rawValue) percent"))
                     }
                     Button { Task { await save(photos.filter { selection.contains($0.id) }) } } label: {
                         Group {
@@ -288,7 +288,8 @@ struct PhotoViewer: View {
             Color.black.opacity(1 - min(0.7, Double(abs(dragY)) / 500)).ignoresSafeArea()
             TabView(selection: $current) {
                 ForEach(photos) { item in
-                    PhotoZoomView(url: displayURL(item.id), zoomed: $zoomed, dragY: $dragY) { dismiss() }
+                    PhotoZoomView(url: app.env.photos.fileURL(item.id), overlayURL: overlayURL(item.id),
+                                  overlayOpacity: album.filterStrength.fraction, zoomed: $zoomed, dragY: $dragY) { dismiss() }
                         .tag(item.id)
                 }
             }
@@ -308,12 +309,16 @@ struct PhotoViewer: View {
                         }
                         .accessibilityLabel(Text(showFilter ? "Show original" : "Preview filter"))
                     }
-                    Button { Task { await saveTripPhotosToLibrary([photo], app: app) } } label: { Image(systemName: "square.and.arrow.down").font(.system(size: 24)) }
-                        .accessibilityLabel(Text("Save to Photos"))
+                    // With the filter showing, saves the filtered full-size photo at the chosen strength.
+                    Button { Task { await saveTripPhotosToLibrary([photo], app: app, filtered: filterShowing) } } label: {
+                        Image(systemName: "square.and.arrow.down").font(.system(size: 24))
+                    }
+                    .accessibilityLabel(Text(filterShowing ? "Save with filter" : "Save to Photos"))
                     ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 24)) }
                 }
                 .foregroundStyle(.white).padding(.horizontal, 16).padding(.top, 8)
                 Spacer()
+                if filterShowing { strengthPicker.padding(.bottom, 10) }
                 HStack(spacing: 8) {
                     Text(initials(of: photo.uploaderName)).font(.caption.bold()).frame(width: 26, height: 26).background(Color.brand, in: Circle())
                     Text("\(photo.uploaderName)\(photo.takenAt.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")")
@@ -328,8 +333,38 @@ struct PhotoViewer: View {
         .statusBarHidden()
     }
 
-    private func displayURL(_ id: UUID) -> URL {
-        showFilter && app.env.photos.hasPreview(id) ? app.env.photos.previewFileURL(id) : app.env.photos.fileURL(id)
+    private var album: TripPhotoStore { app.env.photos }
+    private var filterShowing: Bool { showFilter && album.hasPreview(current) }
+
+    /// The filtered preview, faded over the original at the chosen strength (A 50%, B 75%, C 100%).
+    private func overlayURL(_ id: UUID) -> URL? {
+        showFilter && album.hasPreview(id) ? album.previewFileURL(id) : nil
+    }
+
+    private var strengthPicker: some View {
+        VStack(spacing: 6) {
+            if let name = album.filterName(for: current) {
+                Label("Auto: \(name)", systemImage: "sparkles").font(.caption.weight(.semibold))
+            }
+            HStack(spacing: 8) {
+                ForEach(FilterStrength.allCases) { strength in
+                    let selected = album.filterStrength == strength
+                    Button { album.setFilterStrength(strength) } label: {
+                        Text("\(strength.letter) · \(strength.rawValue)%")
+                            .font(.subheadline.weight(selected ? .bold : .regular))
+                            .frame(minWidth: 72, minHeight: 44)
+                            .foregroundStyle(selected ? Color.black : Color.white)
+                            .background(selected ? Color.white : Color.white.opacity(0.18), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Filter \(strength.letter), \(strength.rawValue) percent"))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(10)
+        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -345,6 +380,9 @@ private struct ClearBackground: UIViewRepresentable {
 /// When not zoomed, a vertical drag moves the photo and a long enough drag closes the viewer.
 private struct PhotoZoomView: UIViewRepresentable {
     let url: URL
+    /// Filtered preview laid over the photo (nil = none) at `overlayOpacity`.
+    var overlayURL: URL? = nil
+    var overlayOpacity: Double = 1
     @Binding var zoomed: Bool
     @Binding var dragY: CGFloat
     let onClose: () -> Void
@@ -369,6 +407,14 @@ private struct PhotoZoomView: UIViewRepresentable {
         scroll.addSubview(imageView)
         context.coordinator.imageView = imageView
 
+        let overlay = UIImageView()
+        overlay.contentMode = .scaleAspectFit
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        overlay.frame = imageView.bounds
+        imageView.addSubview(overlay)
+        context.coordinator.overlayView = overlay
+        context.coordinator.showOverlay(overlayURL, opacity: overlayOpacity)
+
         let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTapped(_:)))
         doubleTap.numberOfTapsRequired = 2
         scroll.addGestureRecognizer(doubleTap)
@@ -386,6 +432,7 @@ private struct PhotoZoomView: UIViewRepresentable {
             context.coordinator.loadedURL = url
             imageView.image = UIImage(contentsOfFile: url.path)
         }
+        context.coordinator.showOverlay(overlayURL, opacity: overlayOpacity)
         DispatchQueue.main.async {
             guard let imageView = context.coordinator.imageView, scroll.zoomScale == 1, imageView.frame.size != scroll.bounds.size else { return }
             imageView.frame = scroll.bounds
@@ -398,6 +445,18 @@ private struct PhotoZoomView: UIViewRepresentable {
         weak var imageView: UIImageView?
         weak var dismissPan: UIPanGestureRecognizer?
         var loadedURL: URL?
+        weak var overlayView: UIImageView?
+        private var overlayURL: URL?
+
+        func showOverlay(_ url: URL?, opacity: Double) {
+            guard let overlayView else { return }
+            if url != overlayURL {
+                overlayURL = url
+                overlayView.image = url.flatMap { UIImage(contentsOfFile: $0.path) }
+            }
+            overlayView.isHidden = url == nil
+            overlayView.alpha = CGFloat(opacity)
+        }
 
         init(_ parent: PhotoZoomView) { self.parent = parent }
 
