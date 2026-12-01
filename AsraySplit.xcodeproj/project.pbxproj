@@ -7,6 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		325B0C16B99CFB41FB4C53C4 /* nightlife.cube in Resources */ = {isa = PBXBuildFile; fileRef = 4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */; };
+		DAA8C07632B9127659E748D4 /* nightlife_face.cube in Resources */ = {isa = PBXBuildFile; fileRef = 2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */; };
+		884404C5FC14AB2FCC9DFA2C /* nightlife_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */; };
+		DD54E88608BC6E1838410842 /* photo_filters.json in Resources */ = {isa = PBXBuildFile; fileRef = B5C05FF28C970A7398BFB317 /* photo_filters.json */; };
+		B1C97F8DCC45328777E8EFA6 /* rainforest.cube in Resources */ = {isa = PBXBuildFile; fileRef = E1F6979EC15057861663B22E /* rainforest.cube */; };
+		CE4EAE69A4CFDB60C3CAC40C /* rainforest_face.cube in Resources */ = {isa = PBXBuildFile; fileRef = 311A89CFDC4D66C1ABB596B1 /* rainforest_face.cube */; };
+		63E7581EC4930DDF09D6C076 /* rainforest_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 9075ABB8D088F231C67E0D2B /* rainforest_subject.cube */; };
+		E2D292C9A2EA31E9B73312A8 /* snow_day.cube in Resources */ = {isa = PBXBuildFile; fileRef = 9ADD692C3364C8C0BE57A5D7 /* snow_day.cube */; };
+		9E413134FACA57F01B7AAEEA /* snow_day_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 33E023CE34501FF4DD435E15 /* snow_day_subject.cube */; };
 		00A974865CA9B894E440B9A7 /* TripPhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC35EAFBC9BE7EE3FC373CC5 /* TripPhotoStore.swift */; };
 		0146BBB4C64D3C9C1150F9C2 /* ExpenseEditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB25763AE4406C2D60051EA1 /* ExpenseEditorModel.swift */; };
 		084341849FD5CF8A0465752B /* AppError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F7507D9BBF4F306B88B3A8C /* AppError.swift */; };
@@ -130,6 +139,15 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */ = {isa = PBXFileReference; path = nightlife.cube; sourceTree = "<group>"; };
+		2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */ = {isa = PBXFileReference; path = nightlife_face.cube; sourceTree = "<group>"; };
+		759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */ = {isa = PBXFileReference; path = nightlife_subject.cube; sourceTree = "<group>"; };
+		B5C05FF28C970A7398BFB317 /* photo_filters.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = photo_filters.json; sourceTree = "<group>"; };
+		E1F6979EC15057861663B22E /* rainforest.cube */ = {isa = PBXFileReference; path = rainforest.cube; sourceTree = "<group>"; };
+		311A89CFDC4D66C1ABB596B1 /* rainforest_face.cube */ = {isa = PBXFileReference; path = rainforest_face.cube; sourceTree = "<group>"; };
+		9075ABB8D088F231C67E0D2B /* rainforest_subject.cube */ = {isa = PBXFileReference; path = rainforest_subject.cube; sourceTree = "<group>"; };
+		9ADD692C3364C8C0BE57A5D7 /* snow_day.cube */ = {isa = PBXFileReference; path = snow_day.cube; sourceTree = "<group>"; };
+		33E023CE34501FF4DD435E15 /* snow_day_subject.cube */ = {isa = PBXFileReference; path = snow_day_subject.cube; sourceTree = "<group>"; };
 		00B9A6AAF98E606A8E12E62F /* TripModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModels.swift; sourceTree = "<group>"; };
 		02D8A80AE58B1308F9362072 /* InMemoryBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryBackend.swift; sourceTree = "<group>"; };
 		033ACDE356AAF935E5F6EAED /* TripGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripGuideView.swift; sourceTree = "<group>"; };
@@ -659,6 +677,15 @@
 			children = (
 				8ED91EDD86DD815B594B20CF /* beach_sunset_subject.cube */,
 				706C7CD323B61B8228BAAFA5 /* beach_sunset.cube */,
+				4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */,
+				2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */,
+				759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */,
+				B5C05FF28C970A7398BFB317 /* photo_filters.json */,
+				E1F6979EC15057861663B22E /* rainforest.cube */,
+				311A89CFDC4D66C1ABB596B1 /* rainforest_face.cube */,
+				9075ABB8D088F231C67E0D2B /* rainforest_subject.cube */,
+				9ADD692C3364C8C0BE57A5D7 /* snow_day.cube */,
+				33E023CE34501FF4DD435E15 /* snow_day_subject.cube */,
 			);
 			path = Filters;
 			sourceTree = "<group>";
@@ -794,6 +821,15 @@
 				3A2D0819A89782881A93E212 /* PrivacyInfo.xcprivacy in Resources */,
 				C49932D70B3B1F2B809AC159 /* beach_sunset.cube in Resources */,
 				252AD0278C0D8B937361E07F /* beach_sunset_subject.cube in Resources */,
+				325B0C16B99CFB41FB4C53C4 /* nightlife.cube in Resources */,
+				DAA8C07632B9127659E748D4 /* nightlife_face.cube in Resources */,
+				884404C5FC14AB2FCC9DFA2C /* nightlife_subject.cube in Resources */,
+				DD54E88608BC6E1838410842 /* photo_filters.json in Resources */,
+				B1C97F8DCC45328777E8EFA6 /* rainforest.cube in Resources */,
+				CE4EAE69A4CFDB60C3CAC40C /* rainforest_face.cube in Resources */,
+				63E7581EC4930DDF09D6C076 /* rainforest_subject.cube in Resources */,
+				E2D292C9A2EA31E9B73312A8 /* snow_day.cube in Resources */,
+				9E413134FACA57F01B7AAEEA /* snow_day_subject.cube in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

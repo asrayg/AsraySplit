@@ -33,7 +33,7 @@ struct SettingsView: View {
                                                             set: { app.env.photos.setFilterPreviews($0) }))
                         .disabled(!app.env.photos.filtersAvailable)
                 } header: { Text("Photos") } footer: {
-                    Text("Keeps a small Beach Sunset preview of each photo on this phone so you can compare before saving with the filter. Turn off to save space and battery.")
+                    Text("Keeps a small filtered preview of each photo on this phone. Apple's on-device models pick the look (Beach Sunset, Rainforest, Nightlife or Snow Day) for each photo. Turn off to save space and battery.")
                 }
 
                 Section {
