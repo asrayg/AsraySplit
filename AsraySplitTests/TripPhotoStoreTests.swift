@@ -118,4 +118,32 @@ final class TripPhotoStoreTests: XCTestCase {
         let newer = await store.addReturningIDs([sampleJPEG(width: 501, height: 500)], tripID: trip)
         XCTAssertEqual(store.photos(for: trip).map(\.id), newer + older)
     }
+
+    /// A JPEG whose EXIF says it was taken at `taken` ("yyyy:MM:dd HH:mm:ss").
+    private func jpeg(width: Int, taken: String) throws -> Data {
+        let image = try XCTUnwrap(UIImage(data: sampleJPEG(width: width, height: 300))?.cgImage)
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil))
+        let exif: [CFString: Any] = [kCGImagePropertyExifDateTimeOriginal: taken]
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyExifDictionary: exif] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
+    }
+
+    func testAlbumSortsByTakenDateOrByWhenAdded() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TripPhotoStore(service: FakePhotoService(), nearby: nil, directory: directory)
+        let trip = UUID()
+        // Added in the order A, B, C; taken B (Jan 1), A (Jan 5), C (Jan 10).
+        let a = await store.addReturningIDs([try jpeg(width: 400, taken: "2026:01:05 10:00:00")], tripID: trip)
+        try await Task.sleep(for: .milliseconds(20))
+        let b = await store.addReturningIDs([try jpeg(width: 401, taken: "2026:01:01 10:00:00")], tripID: trip)
+        try await Task.sleep(for: .milliseconds(20))
+        let c = await store.addReturningIDs([try jpeg(width: 402, taken: "2026:01:10 10:00:00")], tripID: trip)
+        XCTAssertEqual(store.photos(for: trip, sortedBy: .recentlyAdded).map(\.id), c + b + a)
+        XCTAssertEqual(store.photos(for: trip).map(\.id), c + b + a, "recently added is the default")
+        XCTAssertEqual(store.photos(for: trip, sortedBy: .newestFirst).map(\.id), c + a + b)
+        XCTAssertEqual(store.photos(for: trip, sortedBy: .oldestFirst).map(\.id), b + a + c)
+    }
 }
