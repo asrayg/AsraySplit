@@ -67,6 +67,7 @@ struct TripPhotosView: View {
     @State private var selection: Set<UUID> = []
     @State private var saving = false
     @State private var savingFiltered = false
+    @AppStorage("photos.sort") private var sort: PhotoSort = .recentlyAdded
 
     private var album: TripPhotoStore { app.env.photos }
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 2)]
@@ -74,7 +75,7 @@ struct TripPhotosView: View {
     var body: some View {
         // Photos sent in chat stay in the chat, not the album grid.
         let chatPhotoIDs = Set(app.env.chat.messages(for: tripID).compactMap { $0.deletedAt == nil ? $0.photoID : nil })
-        let photos = album.photos(for: tripID).filter { !chatPhotoIDs.contains($0.id) }
+        let photos = album.photos(for: tripID, sortedBy: sort).filter { !chatPhotoIDs.contains($0.id) }
         ScrollView {
             statusBar(count: photos.count)
             if photos.isEmpty && album.importing == 0 {
@@ -98,16 +99,34 @@ struct TripPhotosView: View {
         .navigationTitle(selecting ? (selection.isEmpty ? "Select photos" : "\(selection.count) selected") : "Photos")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if selecting {
-                    Button("Done") { selecting = false; selection = [] }
-                } else {
-                    Button { selecting = true } label: { Label("Select", systemImage: "checkmark.circle") }
-                        .disabled(photos.isEmpty)
+            ToolbarItem(placement: .topBarLeading) {
+                if !selecting {
                     Button { Task { await album.sync(tripIDs: [tripID], allowCellular: true) } } label: {
                         Label("Sync", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(album.isSyncing)
+                }
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if selecting {
+                    Button("Done") { selecting = false; selection = [] }
+                } else {
+                    Menu {
+                        Picker("Sort", selection: $sort) {
+                            ForEach(PhotoSort.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Label("Sort", systemImage: "line.3.horizontal.decrease.circle")
+                    }
+                    .accessibilityLabel(Text("Sort photos: \(sort.title)"))
+                    Button { selecting = true } label: {
+                        Text("Select")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(photos.isEmpty ? Color.secondary : Color.brand)
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .overlay(Capsule().strokeBorder(photos.isEmpty ? Color.secondary : Color.brand, lineWidth: 1.5))
+                    }
+                    .disabled(photos.isEmpty)
                     PhotosPicker(selection: $picked, maxSelectionCount: 0, selectionBehavior: .ordered, matching: .images) {
                         Label("Add", systemImage: "plus")
                     }

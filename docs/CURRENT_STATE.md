@@ -114,3 +114,10 @@ privacy manifest, privacy/terms/support pages (`web/`).
   no-subject fallback, full-res vs preview sizes, preview toggle, filtered save). Not yet run: no macOS/Xcode in
   the environment where this was written. Run the iOS suite before merging. The Vision model itself is not
   exercised by unit tests (simulator support varies); check it on a device.
+
+## Photos toolbar (2026-12-01)
+
+- Refresh (sync) moved to the left of the toolbar. On the right: a sort menu (Recent first / Oldest first /
+  Recently added, remembered on the phone; default Recently added), a green pill "Select" button, and Add.
+- "Recent first" and "Oldest first" use the date the photo was taken (EXIF), falling back to when it was added.
+  The full-screen viewer swipes in the same order. Test: `TripPhotoStoreTests.testAlbumSortsByTakenDateOrByWhenAdded`.
