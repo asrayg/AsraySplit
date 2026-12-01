@@ -8,6 +8,25 @@ import Observation
 import UIKit
 import UniformTypeIdentifiers
 
+/// Album order. Taken dates come from the photo's EXIF (falling back to when it was added).
+enum PhotoSort: String, CaseIterable, Identifiable, Sendable {
+    /// Newest taken first.
+    case newestFirst
+    /// Oldest taken first.
+    case oldestFirst
+    /// Most recently added to the album first.
+    case recentlyAdded
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .newestFirst: return String(localized: "Recent first")
+        case .oldestFirst: return String(localized: "Oldest first")
+        case .recentlyAdded: return String(localized: "Recently added")
+        }
+    }
+}
+
 /// Shared trip albums.
 /// - Add many photos at once; each is resized to ≤2048 px JPEG with location/EXIF stripped.
 /// - Nearby phones swap whatever the other is missing over Bluetooth / peer Wi-Fi as soon as they connect.
@@ -93,10 +112,17 @@ final class TripPhotoStore {
         nearby.onPhotoFile = { [weak self] id, url in self?.receivedFile(id, url) }
     }
 
-    /// Newest upload first (when it was added to the album, not when it was taken).
-    func photos(for tripID: TripID) -> [TripPhoto] {
-        photos.values.filter { $0.tripId == tripID && hasFile($0.id) }
-            .sorted { ($0.uploadDate, $0.id.uuidString) > ($1.uploadDate, $1.id.uuidString) }
+    /// The trip's photos in the chosen order (default: newest upload first).
+    func photos(for tripID: TripID, sortedBy order: PhotoSort = .recentlyAdded) -> [TripPhoto] {
+        let list = photos.values.filter { $0.tripId == tripID && hasFile($0.id) }
+        switch order {
+        case .recentlyAdded:
+            return list.sorted { ($0.uploadDate, $0.id.uuidString) > ($1.uploadDate, $1.id.uuidString) }
+        case .newestFirst:
+            return list.sorted { ($0.sortDate, $0.id.uuidString) > ($1.sortDate, $1.id.uuidString) }
+        case .oldestFirst:
+            return list.sorted { ($0.sortDate, $0.id.uuidString) < ($1.sortDate, $1.id.uuidString) }
+        }
     }
 
     /// Fingerprints of originals this phone already added: "tripID|sha256" → photo ID.
