@@ -8,9 +8,10 @@ import XCTest
 private struct FakeScene: SceneAnalyzing {
     var mask: @Sendable (CGImage) -> CIImage? = { _ in nil }
     var faces: [CGRect] = []
+    var humans = 0
     var labels: [String: Float] = [:]
     func analyze(_ image: CGImage, classify: Bool) -> SceneAnalysis {
-        SceneAnalysis(subjectMask: mask(image), faces: faces, labels: classify ? labels : [:])
+        SceneAnalysis(subjectMask: mask(image), faces: faces, humans: humans, labels: classify ? labels : [:])
     }
 }
 
@@ -64,11 +65,14 @@ final class PhotoFilterTests: XCTestCase {
                              reference: SceneFeatures(background: stats(luma: 0.5), subject: nil, subjectArea: 0)),
             FilterDefinition(id: "cool", name: "Cool", subjectLUT: "", backgroundLUT: "", keywords: ["forest": 1],
                              reference: SceneFeatures(background: stats(luma: 0.5, green: 0.1), subject: nil, subjectArea: 0)),
-        ])
+            FilterDefinition(id: "plain", name: "Food", subjectLUT: "", backgroundLUT: "", keywords: ["food": 1],
+                             reference: SceneFeatures(background: stats(luma: 0.5), subject: nil, subjectArea: 0), passthrough: true),
+        ],
+        food: .init(filterID: "plain", minLabelScore: 0.5))
 
     /// Test renderer: `mask` stands in for the subject model, `faces` for the face detector, `labels` for the classifiers.
     /// The warm look optionally has a white face grade and a vignette.
-    private func renderer(_ mask: @escaping @Sendable (CGImage) -> CIImage? = { _ in nil }, faces: [CGRect] = [], labels: [String: Float] = [:],
+    private func renderer(_ mask: @escaping @Sendable (CGImage) -> CIImage? = { _ in nil }, faces: [CGRect] = [], humans: Int = 0, labels: [String: Float] = [:],
                           whiteFaces: Bool = false, vignette: Vignette? = nil) throws -> PhotoFilterRenderer {
         var warm = Self.testManifest.filters[0]
         warm.vignette = vignette
@@ -78,9 +82,10 @@ final class PhotoFilterTests: XCTestCase {
                         face: whiteFaces ? try CubeLUT(parsing: solidCube((1, 1, 1), title: "White")) : nil),
             PhotoFilter(definition: Self.testManifest.filters[1],
                         subject: try CubeLUT(parsing: solidCube((0, 1, 0), title: "Green")), background: try CubeLUT(parsing: solidCube((1, 1, 0), title: "Yellow"))),
+            PhotoFilter(definition: Self.testManifest.filters[2], subject: .identity, background: .identity),
         ]
         return PhotoFilterRenderer(catalog: FilterCatalog(manifest: Self.testManifest, filters: filters),
-                                   analyzer: FakeScene(mask: mask, faces: faces, labels: labels))
+                                   analyzer: FakeScene(mask: mask, faces: faces, humans: humans, labels: labels))
     }
 
     private func grayJPEG(width: Int, height: Int) -> Data {
@@ -147,16 +152,22 @@ final class PhotoFilterTests: XCTestCase {
 
     func testAllBundledLooksLoad() throws {
         let catalog = try XCTUnwrap(FilterCatalog.bundled(), "manifest and every .cube ship in the app")
-        XCTAssertEqual(catalog.filters.map(\.definition.id), ["beach_sunset", "rainforest", "nightlife", "snow_day"])
-        let titles = catalog.filters.map { [$0.subject.title, $0.background.title] }
-        XCTAssertEqual(titles, [["Beach Sunset Subject", "Beach Sunset"], ["Rainforest Subject", "Rainforest"],
-                                ["Nightlife Subject", "Nightlife"], ["Snow Day Subject", "Snow Day"]])
-        let faceTitles: [String?] = catalog.filters.map { (filter: PhotoFilter) -> String? in filter.face?.title }
-        let expectedFaces: [String?] = [nil, "Rainforest Face", "Nightlife Face", nil]
+        let ids: [String] = catalog.filters.map { (filter: PhotoFilter) -> String in filter.definition.id }
+        XCTAssertEqual(ids, ["beach_sunset", "rainforest", "nightlife", "snow_day", "old_town", "neon_glow", "food"])
+        let graded: [PhotoFilter] = catalog.filters.filter { (filter: PhotoFilter) -> Bool in !filter.definition.isPassthrough }
+        let titles: [[String?]] = graded.map { (filter: PhotoFilter) -> [String?] in [filter.subject.title, filter.background.title] }
+        let expectedTitles: [[String?]] = [["Beach Sunset Subject", "Beach Sunset"], ["Rainforest Subject", "Rainforest"],
+                                           ["Nightlife Subject", "Nightlife"], ["Snow Day Subject", "Snow Day"],
+                                           ["Old Town Subject", "Old Town"], ["Neon Glow Subject", "Neon Glow"]]
+        XCTAssertEqual(titles, expectedTitles)
+        let faceTitles: [String?] = graded.map { (filter: PhotoFilter) -> String? in filter.face?.title }
+        let expectedFaces: [String?] = [nil, "Rainforest Face", "Nightlife Face", nil, "Old Town Face", "Neon Glow Face"]
         XCTAssertEqual(faceTitles, expectedFaces, "faces get their own grade where the edit treated them differently")
         XCTAssertNotNil(catalog.filter("snow_day")?.definition.vignette, "Snow Day keeps the edit's corner darkening")
         XCTAssertNil(catalog.filter("nightlife")?.definition.vignette)
-        for filter in catalog.filters {
+        XCTAssertEqual(catalog.filter("food")?.definition.isPassthrough, true, "food gets no filter")
+        XCTAssertEqual(catalog.manifest.food?.filterID, "food")
+        for filter in graded {
             XCTAssertEqual(filter.subject.size, 33)
             XCTAssertEqual(filter.background.size, 33)
             XCTAssertNotEqual(filter.subject.data, filter.background.data, "\(filter.definition.id): subject and rest are graded differently")
@@ -166,9 +177,41 @@ final class PhotoFilterTests: XCTestCase {
     func testEachSetsOwnPhotoPicksItsOwnLook() throws {
         let manifest = try XCTUnwrap(FilterManifest.bundled())
         let selector = FilterSelector(manifest: manifest)
-        for filter in manifest.filters {
+        for filter in manifest.filters where !filter.isPassthrough {
             XCTAssertEqual(selector.choose(features: filter.reference, labels: [:]), filter.id)
         }
+    }
+
+    func testFoodAndNothingElseGetsNoFilter() throws {
+        let manifest = try XCTUnwrap(FilterManifest.bundled())
+        let selector = FilterSelector(manifest: manifest)
+        let street = try XCTUnwrap(manifest.definition("old_town")).reference
+        let food: [String: Float] = ["food": 0.9, "dish": 0.6]
+        XCTAssertEqual(selector.choose(features: street, labels: food), "food", "food photo, no one in it: no filter")
+        XCTAssertEqual(selector.choose(features: street, labels: food, livingThings: 1), "old_town", "people eating: a normal look")
+        XCTAssertEqual(selector.choose(features: street, labels: ["food": 0.2]), "old_town", "a faint food guess isn't enough")
+        XCTAssertNotEqual(selector.choose(features: street, labels: [:]), "food", "never picked by colour")
+    }
+
+    func testEstimatedProfileHasToWinClearly() throws {
+        let manifest = try XCTUnwrap(FilterManifest.bundled())
+        let beach = try XCTUnwrap(manifest.definition("beach_sunset"))
+        XCTAssertEqual(beach.referenceEstimated, true)
+        let selector = FilterSelector(manifest: manifest)
+        XCTAssertEqual(selector.score(beach, features: beach.reference, labels: [:]), -(manifest.estimatedPenalty ?? 0), accuracy: 1e-9)
+        XCTAssertGreaterThan(manifest.estimatedPenalty ?? 0, 0)
+    }
+
+    func testFoodLookLeavesThePhotoUntouched() throws {
+        let data = grayJPEG(width: 120, height: 80)
+        let plain = try renderer(labels: ["food": 0.9]).render(data: data)
+        XCTAssertEqual(plain.filterID, "plain")
+        let p = try pixel(plain.data, x: 60, y: 40)
+        XCTAssertEqual(Double(p.r), 128, accuracy: 6); XCTAssertEqual(Double(p.b), 128, accuracy: 6)
+        let withPeople = try renderer(humans: 2, labels: ["food": 0.9]).render(data: data)
+        XCTAssertEqual(withPeople.filterID, "warm", "people in the photo: graded as usual")
+        let asked = try renderer().render(data: data, filterID: "plain")
+        XCTAssertEqual(Double(try pixel(asked.data, x: 60, y: 40).b), 128, accuracy: 6)
     }
 
     func testScenesAppleRecognisesTipCloseCalls() throws {
@@ -390,6 +433,33 @@ final class PhotoFilterTests: XCTestCase {
         store.setFilterPreviews(true)
         await store.finishPreviews()
         XCTAssertTrue(store.hasPreview(id), "turning back on regenerates them")
+    }
+
+    @MainActor
+    func testPreviewsFromAnOlderSetOfLooksAreRemade() async throws {
+        let (store, defaults, directory) = try makeStore(labels: ["forest": 1])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let added = await store.addReturningIDs([grayJPEG(width: 800, height: 600)], tripID: UUID())
+        let id = try XCTUnwrap(added.first)
+        await store.finishPreviews()
+        XCTAssertTrue(store.hasPreview(id))
+
+        let m = Self.testManifest
+        let newer = FilterManifest(version: m.version + 1, labelWeight: m.labelWeight, weights: m.weights, filters: m.filters,
+                                   estimatedPenalty: m.estimatedPenalty, food: m.food)
+        let made = try self.renderer(leftHalf)
+        let reopened = TripPhotoStore(service: NoopPhotoService(), nearby: nil, directory: directory, defaults: defaults,
+                                      filterManifest: newer, filterRenderer: { made })
+        XCTAssertFalse(reopened.hasPreview(id), "made with older looks: dropped")
+        XCTAssertNil(reopened.filterName(for: id))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.previewFileURL(id).path))
+        reopened.ensurePreviews([id])
+        await reopened.finishPreviews()
+        XCTAssertEqual(reopened.filterName(for: id), "Warm", "re-picked with the current looks")
+
+        let again = TripPhotoStore(service: NoopPhotoService(), nearby: nil, directory: directory, defaults: defaults,
+                                   filterManifest: newer, filterRenderer: { nil })
+        XCTAssertTrue(again.hasPreview(id), "current previews are kept")
     }
 
     @MainActor

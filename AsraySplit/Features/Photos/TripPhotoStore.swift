@@ -83,6 +83,7 @@ final class TripPhotoStore {
     private let makeFilterRenderer: @Sendable () -> PhotoFilterRenderer?
     @ObservationIgnored private var rendererTask: Task<PhotoFilterRenderer?, Never>?
     @ObservationIgnored private var previewWorker: Task<Void, Never>?
+    @ObservationIgnored private var staleIndex = false
 
     init(service: any PhotoService, nearby: NearbyMesh?,
          directory: URL = URL.applicationSupportDirectory.appending(path: "TripPhotos"),
@@ -99,6 +100,7 @@ final class TripPhotoStore {
         filterPreviewsEnabled = defaults.object(forKey: Self.filterPreviewsKey) as? Bool ?? true
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         loadIndex()
+        if staleIndex { saveIndex(); staleIndex = false }
         previewIDs = Set(photos.keys.filter { FileManager.default.fileExists(atPath: previewFileURL($0).path) })
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let wifi = path.status == .satisfied && !path.isExpensive && !path.isConstrained
@@ -388,6 +390,8 @@ final class TripPhotoStore {
         let original = await fileForSaving(photo)
         let target = FileManager.default.temporaryDirectory.appending(path: "\(photo.id.uuidString.lowercased())-filtered-\(UUID().uuidString).jpg")
         let source = original.url
+        // The look always comes from the preview's pick, so the download matches what the preview showed.
+        if filterChoices[photo.id] == nil { await makePreviewNow(photo.id) }
         let filterID = filterChoices[photo.id]
         let amount = strength ?? filterStrength
         let output = await Task.detached(priority: .userInitiated) {
@@ -516,6 +520,8 @@ final class TripPhotoStore {
     private struct Index: Codable {
         var photos: [TripPhoto]; var pending: [UUID]; var pendingFull: [UUID]?; var sourceHashes: [String: UUID]?
         var filterChoices: [UUID: String]?
+        /// Manifest version the previews and choices were made with.
+        var previewsVersion: Int?
     }
     private var indexURL: URL { directory.appending(path: "index.json") }
 
@@ -531,11 +537,19 @@ final class TripPhotoStore {
         pendingFullUpload = Set(index.pendingFull ?? [])
         sourceHashes = index.sourceHashes ?? [:]
         filterChoices = index.filterChoices ?? [:]
+        // Previews and picks made with an older set of looks (e.g. the first, Beach-Sunset-only build) are stale:
+        // drop them so each photo is previewed again with the look Apple's models pick now.
+        if index.previewsVersion != filterManifest?.version {
+            for id in photos.keys { try? FileManager.default.removeItem(at: previewFileURL(id)) }
+            filterChoices = [:]
+            staleIndex = true
+        }
     }
 
     private func saveIndex() {
         guard let data = try? JSONEncoder().encode(Index(photos: Array(photos.values), pending: Array(pendingUpload), pendingFull: Array(pendingFullUpload),
-                                                              sourceHashes: sourceHashes, filterChoices: filterChoices)) else { return }
+                                                              sourceHashes: sourceHashes, filterChoices: filterChoices,
+                                                              previewsVersion: filterManifest?.version)) else { return }
         try? write(data, to: indexURL)
     }
 
