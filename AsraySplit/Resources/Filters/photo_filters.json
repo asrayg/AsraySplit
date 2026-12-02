@@ -1,6 +1,7 @@
 {
-  "version": 1,
+  "version": 2,
   "labelWeight": 0.3,
+  "estimatedPenalty": 0.1,
   "weights": {
     "luma": 2,
     "warmth": 4,
@@ -9,6 +10,10 @@
     "bright": 3,
     "subjectLuma": 1,
     "subjectWarmth": 2
+  },
+  "food": {
+    "filterID": "food",
+    "minLabelScore": 0.5
   },
   "filters": [
     {
@@ -177,6 +182,167 @@
       "vignette": {
         "r2": 0.6778,
         "r4": -1.5843
+      }
+    },
+    {
+      "id": "old_town",
+      "name": "Old Town",
+      "subjectLUT": "old_town_subject",
+      "backgroundLUT": "old_town",
+      "faceLUT": "old_town_face",
+      "keywords": {
+        "street": 1,
+        "city": 0.8,
+        "town": 1,
+        "building": 0.8,
+        "architecture": 1,
+        "alley": 1,
+        "road": 0.6,
+        "sidewalk": 0.8,
+        "plaza": 0.8,
+        "facade": 1,
+        "house": 0.6,
+        "urban": 0.8,
+        "cobblestone": 1,
+        "colonial": 1,
+        "downtown": 0.8
+      },
+      "reference": {
+        "background": {
+          "luma": 0.6269,
+          "warmth": 0.1506,
+          "green": -0.0582,
+          "chroma": 0.2605,
+          "bright": 0.1544
+        },
+        "subject": {
+          "luma": 0.6176,
+          "warmth": 0.2267,
+          "green": -0.038,
+          "chroma": 0.2276,
+          "bright": 0.1909
+        },
+        "subjectArea": 0.1851
+      },
+      "vignette": {
+        "r2": 0.1019,
+        "r4": -0.2606
+      }
+    },
+    {
+      "id": "neon_glow",
+      "name": "Neon Glow",
+      "subjectLUT": "neon_subject",
+      "backgroundLUT": "neon",
+      "faceLUT": "neon_face",
+      "keywords": {
+        "neon": 1,
+        "nightclub": 0.8,
+        "club": 0.7,
+        "party": 0.7,
+        "concert": 0.7,
+        "disco": 0.8,
+        "stage": 0.6,
+        "lounge": 0.6,
+        "purple": 0.8,
+        "violet": 0.8,
+        "lights": 0.5
+      },
+      "reference": {
+        "background": {
+          "luma": 0.3442,
+          "warmth": -0.2776,
+          "green": -0.2386,
+          "chroma": 0.3862,
+          "bright": 0.0
+        },
+        "subject": {
+          "luma": 0.258,
+          "warmth": 0.1191,
+          "green": -0.1208,
+          "chroma": 0.2069,
+          "bright": 0.0
+        },
+        "subjectArea": 0.5703
+      },
+      "vignette": {
+        "r2": -0.0797,
+        "r4": 0.0683
+      }
+    },
+    {
+      "id": "food",
+      "name": "Food (no filter)",
+      "passthrough": true,
+      "subjectLUT": "",
+      "backgroundLUT": "",
+      "keywords": {
+        "food": 1,
+        "meal": 1,
+        "dish": 1,
+        "dessert": 1,
+        "fruit": 1,
+        "vegetable": 1,
+        "vegetables": 1,
+        "bread": 1,
+        "pizza": 1,
+        "sandwich": 1,
+        "burger": 1,
+        "hamburger": 1,
+        "salad": 1,
+        "soup": 1,
+        "pasta": 1,
+        "sushi": 1,
+        "cake": 1,
+        "cookie": 1,
+        "pastry": 1,
+        "breakfast": 1,
+        "brunch": 1,
+        "snack": 1,
+        "seafood": 1,
+        "meat": 1,
+        "steak": 1,
+        "rice": 1,
+        "noodles": 1,
+        "taco": 1,
+        "burrito": 1,
+        "fries": 1,
+        "dumpling": 1,
+        "donut": 1,
+        "pancake": 1,
+        "waffle": 1,
+        "chocolate": 1,
+        "cheese": 1,
+        "egg": 1,
+        "ice": 1,
+        "cream": 1,
+        "baked": 1,
+        "goods": 1,
+        "sauce": 1,
+        "curry": 1,
+        "barbecue": 1,
+        "grill": 1,
+        "plate": 1,
+        "beverage": 1,
+        "drink": 1,
+        "coffee": 1,
+        "tea": 1,
+        "cocktail": 1,
+        "juice": 1,
+        "smoothie": 1,
+        "wine": 1,
+        "beer": 1
+      },
+      "reference": {
+        "background": {
+          "luma": 0,
+          "warmth": 0,
+          "green": 0,
+          "chroma": 0,
+          "bright": 0
+        },
+        "subject": null,
+        "subjectArea": 0
       }
     }
   ]

@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7E377B0E6C9D8B014D41BA12 /* neon.cube in Resources */ = {isa = PBXBuildFile; fileRef = 5D809FD9C4A31CEE2D00E081 /* neon.cube */; };
+		8E18DC2B8BE6C4B442D4CF83 /* neon_face.cube in Resources */ = {isa = PBXBuildFile; fileRef = D4951734B51024B4437FBC32 /* neon_face.cube */; };
+		43F9CA81A44B1F6B875B4AAB /* neon_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 4DCE3C54F6EC11C5C1926637 /* neon_subject.cube */; };
+		C9EC110B5B2506288EF2BD47 /* old_town.cube in Resources */ = {isa = PBXBuildFile; fileRef = 0A91CA8123E23D4921F841A2 /* old_town.cube */; };
+		06C278C67FA03073FFCA6A2A /* old_town_face.cube in Resources */ = {isa = PBXBuildFile; fileRef = 80FC9D2E7659842FD44B1E79 /* old_town_face.cube */; };
+		97D1395709BB753BEA17298C /* old_town_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = AF036259DE4DC7B88759A270 /* old_town_subject.cube */; };
 		325B0C16B99CFB41FB4C53C4 /* nightlife.cube in Resources */ = {isa = PBXBuildFile; fileRef = 4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */; };
 		DAA8C07632B9127659E748D4 /* nightlife_face.cube in Resources */ = {isa = PBXBuildFile; fileRef = 2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */; };
 		884404C5FC14AB2FCC9DFA2C /* nightlife_subject.cube in Resources */ = {isa = PBXBuildFile; fileRef = 759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */; };
@@ -139,6 +145,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5D809FD9C4A31CEE2D00E081 /* neon.cube */ = {isa = PBXFileReference; path = neon.cube; sourceTree = "<group>"; };
+		D4951734B51024B4437FBC32 /* neon_face.cube */ = {isa = PBXFileReference; path = neon_face.cube; sourceTree = "<group>"; };
+		4DCE3C54F6EC11C5C1926637 /* neon_subject.cube */ = {isa = PBXFileReference; path = neon_subject.cube; sourceTree = "<group>"; };
+		0A91CA8123E23D4921F841A2 /* old_town.cube */ = {isa = PBXFileReference; path = old_town.cube; sourceTree = "<group>"; };
+		80FC9D2E7659842FD44B1E79 /* old_town_face.cube */ = {isa = PBXFileReference; path = old_town_face.cube; sourceTree = "<group>"; };
+		AF036259DE4DC7B88759A270 /* old_town_subject.cube */ = {isa = PBXFileReference; path = old_town_subject.cube; sourceTree = "<group>"; };
 		4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */ = {isa = PBXFileReference; path = nightlife.cube; sourceTree = "<group>"; };
 		2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */ = {isa = PBXFileReference; path = nightlife_face.cube; sourceTree = "<group>"; };
 		759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */ = {isa = PBXFileReference; path = nightlife_subject.cube; sourceTree = "<group>"; };
@@ -677,6 +689,12 @@
 			children = (
 				8ED91EDD86DD815B594B20CF /* beach_sunset_subject.cube */,
 				706C7CD323B61B8228BAAFA5 /* beach_sunset.cube */,
+				5D809FD9C4A31CEE2D00E081 /* neon.cube */,
+				D4951734B51024B4437FBC32 /* neon_face.cube */,
+				4DCE3C54F6EC11C5C1926637 /* neon_subject.cube */,
+				0A91CA8123E23D4921F841A2 /* old_town.cube */,
+				80FC9D2E7659842FD44B1E79 /* old_town_face.cube */,
+				AF036259DE4DC7B88759A270 /* old_town_subject.cube */,
 				4D3DA84A8C2DD9C940DD7578 /* nightlife.cube */,
 				2770D5D5C0396A163C8CFC0F /* nightlife_face.cube */,
 				759CE4FABB698A2DEF821DF8 /* nightlife_subject.cube */,
@@ -820,6 +838,12 @@
 				64A3D8A233DA4DC922F5B050 /* Localizable.xcstrings in Resources */,
 				3A2D0819A89782881A93E212 /* PrivacyInfo.xcprivacy in Resources */,
 				C49932D70B3B1F2B809AC159 /* beach_sunset.cube in Resources */,
+				7E377B0E6C9D8B014D41BA12 /* neon.cube in Resources */,
+				8E18DC2B8BE6C4B442D4CF83 /* neon_face.cube in Resources */,
+				43F9CA81A44B1F6B875B4AAB /* neon_subject.cube in Resources */,
+				C9EC110B5B2506288EF2BD47 /* old_town.cube in Resources */,
+				06C278C67FA03073FFCA6A2A /* old_town_face.cube in Resources */,
+				97D1395709BB753BEA17298C /* old_town_subject.cube in Resources */,
 				252AD0278C0D8B937361E07F /* beach_sunset_subject.cube in Resources */,
 				325B0C16B99CFB41FB4C53C4 /* nightlife.cube in Resources */,
 				DAA8C07632B9127659E748D4 /* nightlife_face.cube in Resources */,

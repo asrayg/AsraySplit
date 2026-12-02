@@ -70,6 +70,10 @@ struct TripPhotosView: View {
     @AppStorage("photos.sort") private var sort: PhotoSort = .recentlyAdded
 
     private var album: TripPhotoStore { app.env.photos }
+    private var title: String {
+        guard selecting else { return String(localized: "Photos") }
+        return selection.isEmpty ? String(localized: "Select photos") : String(localized: "\(selection.count) selected")
+    }
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 2)]
 
     var body: some View {
@@ -96,29 +100,39 @@ struct TripPhotosView: View {
         // Pull down to sync with the server (and nearby phones' copies); allowed on cellular because it's explicit.
         .refreshable { await album.sync(tripIDs: [tripID], allowCellular: true) }
         .background(Color.canvas.ignoresSafeArea())
-        .navigationTitle(selecting ? (selection.isEmpty ? "Select photos" : "\(selection.count) selected") : "Photos")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Left: add photos (syncing happens on its own on Wi-Fi, or pull down to sync now).
             ToolbarItem(placement: .topBarLeading) {
                 if !selecting {
-                    Button { Task { await album.sync(tripIDs: [tripID], allowCellular: true) } } label: {
-                        Label("Sync", systemImage: "arrow.triangle.2.circlepath")
+                    PhotosPicker(selection: $picked, maxSelectionCount: 0, selectionBehavior: .ordered, matching: .images) {
+                        Label("Add", systemImage: "plus")
                     }
-                    .disabled(album.isSyncing)
                 }
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            // Centre: the title with the sort button beside it, centred together.
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 6) {
+                    Text(title).font(.headline).lineLimit(1)
+                    if !selecting {
+                        Menu {
+                            Picker("Sort", selection: $sort) {
+                                ForEach(PhotoSort.allCases) { Text($0.title).tag($0) }
+                            }
+                        } label: {
+                            Image(systemName: "line.3.horizontal.decrease.circle").imageScale(.large)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .accessibilityLabel(Text("Sort photos: \(sort.title)"))
+                    }
+                }
+            }
+            // Right: Select (green pill), or Done while selecting.
+            ToolbarItem(placement: .topBarTrailing) {
                 if selecting {
                     Button("Done") { selecting = false; selection = [] }
                 } else {
-                    Menu {
-                        Picker("Sort", selection: $sort) {
-                            ForEach(PhotoSort.allCases) { Text($0.title).tag($0) }
-                        }
-                    } label: {
-                        Label("Sort", systemImage: "line.3.horizontal.decrease.circle")
-                    }
-                    .accessibilityLabel(Text("Sort photos: \(sort.title)"))
                     Button { selecting = true } label: {
                         Text("Select")
                             .font(.subheadline.weight(.semibold))
@@ -127,9 +141,6 @@ struct TripPhotosView: View {
                             .overlay(Capsule().strokeBorder(photos.isEmpty ? Color.secondary : Color.brand, lineWidth: 1.5))
                     }
                     .disabled(photos.isEmpty)
-                    PhotosPicker(selection: $picked, maxSelectionCount: 0, selectionBehavior: .ordered, matching: .images) {
-                        Label("Add", systemImage: "plus")
-                    }
                 }
             }
         }

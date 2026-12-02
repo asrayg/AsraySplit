@@ -95,41 +95,69 @@ privacy manifest, privacy/terms/support pages (`web/`).
 - **Backend:** project `djbpwnjzkfvnkmjcdzii`; all migrations applied; functions exchange-rates, delete-account,
   maintenance, email-unsubscribe deployed. scan-receipt not deployed (not used).
 
-## Photo filters: automatic look per photo (2026-12-01)
+## Photo filters: automatic look per photo (revamp, 2026-12-01)
 
-- **Looks:** four, listed in `AsraySplit/Resources/Filters/photo_filters.json`: Beach Sunset (supplied .cube files),
-  Rainforest, Nightlife and Snow Day. Each has a 33³ subject LUT and background LUT. Rainforest and Nightlife also have
-  a face LUT (the edits lit faces more than bodies), and Snow Day and Rainforest have a fitted vignette.
-- **How the fitted looks were made** (from the G7X before/after sets; the photos are not in the repo):
-  - Pairs aligned with SIFT + a similarity transform; "before" converted from Display P3 to sRGB.
+- **Looks:** seven, listed in `AsraySplit/Resources/Filters/photo_filters.json` (manifest version 2):
+  - Beach Sunset (supplied .cube files).
+  - Fitted from before/after sets: Rainforest, Nightlife, Snow Day, Old Town (colourful street, daylight) and Neon Glow
+    (purple/blue club light). Each has a 33³ subject LUT and background LUT. All except Snow Day also have a face LUT
+    (the edits lit faces differently from bodies). Snow Day, Rainforest, Old Town and Neon Glow have a fitted
+    darkening vignette.
+  - Food: no filter at all (passthrough).
+- **How the fitted looks were made** (the photos are not in the repo):
+  - Pairs aligned with SIFT + a similarity transform; Display P3 converted to sRGB.
   - Subject vs background split with GrabCut masks, mask edges excluded; faces marked by hand.
   - Each grade fitted as a luminance tone curve + colour matrix plus local corrections only near colours in the photo
     (unseen colours stay sane), with the setting chosen on held-out pixels.
   - Vignette fitted as linear-light gain 1 + a·r² + b·r⁴. Only darkening vignettes are kept: Nightlife's fitted
     corner brightening was that photo's club lights.
-- **Accuracy vs the hand edits** (mean |error| 0–255, untouched → filter): rainforest 17.4 → 6.7, nightlife
-  26.4 → 8.3, snow day 16.2 → 9.4. Faces: 9.0 (rainforest), 11.1 (nightlife). Not 0: a LUT can't reproduce the
-  de-blurring in the nightlife edit or brushed local edits.
+- **Accuracy vs the hand edits** (mean |error| 0–255, untouched → filter):
+
+  | Look | Untouched | Filter | Faces |
+  |---|---|---|---|
+  | Rainforest | 17.4 | 6.7 | 9.0 |
+  | Nightlife | 26.4 | 8.3 | 11.1 |
+  | Snow Day | 16.2 | 9.4 | — |
+  | Old Town | 19.4 | 3.0 | 5.2 |
+  | Neon Glow | 19.2 | 6.0 | 7.5 |
+
+  Not 0: a LUT can't reproduce the de-blurring in the night edits or brushed local edits.
 - **Apple models used** (`VisionSceneAnalyzer`, all on-device, one pass on a ≤1536 px copy, each optional):
   - subject instances (`VNGenerateForegroundInstanceMaskRequest`), any number, merged into one mask;
   - accurate person segmentation (`VNGeneratePersonSegmentationRequest`), merged in when there are people;
   - face rectangles (`VNDetectFaceRectanglesRequest`), which drive the face grade;
-  - scene classification (`VNClassifyImageRequest`) and animal recognition (`VNRecognizeAnimalsRequest`), which help
-    pick the look.
+  - human rectangles (`VNDetectHumanRectanglesRequest`): people even with no face visible;
+  - scene classification (`VNClassifyImageRequest`) and animal recognition (`VNRecognizeAnimalsRequest`).
+- **Food:** if the labels say food (score ≥ 0.5 over food words) and no person, face or animal was found, the Food
+  look (no filter) is used. It is never picked by colour.
 - **Picking the look:** `FilterSelector` scores each look by the distance between the photo's background/subject
   colour profile (64×64: luma, warmth, green, chroma, highlights) and the set's "before" photo, plus classifier
   labels matching the look's keywords (whole words, capped). Colour alone picks the right look for each set's full
-  "before" photo. The Beach Sunset profile is estimated, since its "before" photo wasn't available.
+  "before" photo, except the neon photo with no subject found, which leans to Nightlife by 0.05 (its people are
+  always detected on a phone).
+- **Beach Sunset's estimated profile:** its "before" photo wasn't available, so the profile is estimated and carries
+  a 0.1 colour-distance penalty (`estimatedPenalty`). Without it, warm, bright daytime photos landed on Beach Sunset.
 - **Rendering order:** background LUT → subject LUT through the subject mask → face LUT through soft face ellipses →
   vignette. A/B/C strength (50/75/100%) mixes each LUT with "no change" in sRGB and scales the vignette.
 - **Downloads with the filter on:**
   - The viewer's save and share use the full-resolution best original (the Supabase full-quality copy if the phone
-    doesn't have it), with that photo's look and the chosen strength, as JPEG at quality 0.95.
-  - This is decided by the filter being on, not by whether the preview has finished.
+    doesn't have it), at quality 0.95, with the chosen strength and always the look the preview showed.
+  - A save with no pick yet makes the preview first.
   - If filtering fails, nothing is saved and the user is told; it never silently falls back to the unfiltered photo.
   - Selection mode: "With filter <letter>" does the same for many photos.
-- **Previews:** local ≤1024 px, full strength, never uploaded. The chosen look is stored per photo and reused for
-  the full-size save. Settings → Photos → "Filter previews" (default on) stops automatic previews and deletes them.
-  Tapping the wand still makes one for the photo on screen.
+- **Previews:**
+  - Local ≤1024 px, full strength, never uploaded.
+  - Previews and picks are stamped with the manifest version. Ones made with older looks are deleted on launch and
+    remade; the first, Beach-Sunset-only build's previews were kept forever, which is why every preview showed
+    Beach Sunset.
+  - Settings → Photos → "Filter previews" (default on) stops automatic previews and deletes them. Tapping the wand
+    still makes one for the photo on screen.
 - **Tests:** `AsraySplitTests/PhotoFilterTests.swift`. The Vision models are faked in unit tests; check the real
   ones on a device.
+
+## Photos toolbar (2026-12-01)
+
+- Left: Add (+). Centre: "Photos" with the sort menu next to it (Recent first / Oldest first / Recently added,
+  remembered on the phone; default Recently added). Right: the green pill "Select".
+- No refresh button: photos sync on Wi-Fi automatically, and pulling down on the grid syncs now.
+- "Recent first" and "Oldest first" use the date the photo was taken (EXIF), falling back to when it was added.

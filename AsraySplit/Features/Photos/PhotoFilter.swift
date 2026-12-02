@@ -86,6 +86,13 @@ struct CubeLUT: Sendable, Equatable {
 }
 
 extension CubeLUT {
+    /// A table that changes nothing.
+    static let identity: CubeLUT = {
+        var floats: [Float] = []
+        for b in 0..<2 { for g in 0..<2 { for r in 0..<2 { floats += [Float(r), Float(g), Float(b), 1] } } }
+        return CubeLUT(title: "Identity", size: 2, data: floats.withUnsafeBufferPointer { Data(buffer: $0) })
+    }()
+
     /// This grade at partial strength: every entry moved `strength` of the way from "no change" to the grade.
     /// Mixing happens on sRGB-encoded values, the same as laying the filtered photo over the original at that opacity.
     func blended(strength: Double) -> CubeLUT {
@@ -197,6 +204,10 @@ struct FilterDefinition: Codable, Sendable, Identifiable, Equatable {
     var faceLUT: String?
     /// Corner darkening from the set's edit.
     var vignette: Vignette?
+    /// No filter at all (Food): the photo is left exactly as it is. Never picked by colour, only by its rule.
+    var passthrough: Bool?
+
+    var isPassthrough: Bool { passthrough == true }
 }
 
 /// Brightness multiplier (linear light) by distance from the centre: 1 + r2·r² + r4·r⁴, where r is 0 at the centre and
@@ -219,11 +230,22 @@ struct FilterManifest: Codable, Sendable, Equatable {
         var luma, warmth, green, chroma, bright, subjectLuma, subjectWarmth: Double
     }
 
+    /// When photos only show food and nothing else (no people, faces or animals), the look to use.
+    struct FoodRule: Codable, Sendable, Equatable {
+        var filterID: String
+        /// How strongly Apple's labels must say "food" (sum of confidence × keyword weight).
+        var minLabelScore: Double
+    }
+
+    /// Bumped whenever the looks change; previews made with an older version are made again.
     let version: Int
     /// How much the scene labels count against the colour match.
     let labelWeight: Double
     let weights: Weights
     let filters: [FilterDefinition]
+    /// Added to the colour distance of looks whose reference was estimated, so a guessed profile doesn't win close calls.
+    var estimatedPenalty: Double?
+    var food: FoodRule?
 
     static let resourceName = "photo_filters"
 
@@ -259,7 +281,8 @@ struct FilterSelector: Sendable {
             d2 += w.subjectLuma * sq(s.luma - rs.luma)
             d2 += w.subjectWarmth * sq(s.warmth - rs.warmth)
         }
-        return manifest.labelWeight * labelMatch(filter, labels) - d2.squareRoot()
+        let penalty = filter.referenceEstimated == true ? (manifest.estimatedPenalty ?? 0) : 0
+        return manifest.labelWeight * labelMatch(filter, labels) - d2.squareRoot() - penalty
     }
 
     /// Sum of confidence × keyword weight over the labels that name this look, capped so labels can't drown out colour.
@@ -273,10 +296,17 @@ struct FilterSelector: Sendable {
         return min(total, 1.5)
     }
 
-    /// The best look's ID (ties go to the earlier filter in the manifest).
-    func choose(features: SceneFeatures, labels: [String: Float]) -> String {
+    /// Food and nothing else: Apple's labels say food, and no person, face or animal was found.
+    func isFoodOnly(labels: [String: Float], livingThings: Int) -> Bool {
+        guard livingThings == 0, let rule = manifest.food, let food = manifest.definition(rule.filterID) else { return false }
+        return labelMatch(food, labels) >= rule.minLabelScore
+    }
+
+    /// The best look's ID (ties go to the earlier filter in the manifest). `livingThings` = people + faces + animals found.
+    func choose(features: SceneFeatures, labels: [String: Float], livingThings: Int = 0) -> String {
+        if isFoodOnly(labels: labels, livingThings: livingThings), let rule = manifest.food { return rule.filterID }
         var best: (id: String, score: Double)?
-        for filter in manifest.filters {
+        for filter in manifest.filters where !filter.isPassthrough {
             let s = score(filter, features: features, labels: labels)
             if best == nil || s > best!.score { best = (filter.id, s) }
         }
@@ -312,6 +342,7 @@ struct FilterCatalog: Sendable {
         }
         do {
             let filters = try manifest.filters.map { def -> PhotoFilter in
+                if def.isPassthrough { return PhotoFilter(definition: def, subject: .identity, background: .identity) }
                 guard let s = bundle.url(forResource: def.subjectLUT, withExtension: "cube"),
                       let b = bundle.url(forResource: def.backgroundLUT, withExtension: "cube") else { throw CocoaError(.fileNoSuchFile) }
                 var face: CubeLUT?
@@ -339,8 +370,15 @@ struct SceneAnalysis {
     var subjectMask: CIImage?
     /// Faces, in normalized image coordinates (0…1, origin bottom-left — Vision's and Core Image's convention).
     var faces: [CGRect] = []
+    /// People found by the human detector (bodies, even with no face visible).
+    var humans: Int = 0
+    /// Animals found by the animal recognizer.
+    var animals: Int = 0
     /// Scene and animal label → confidence (0…1).
     var labels: [String: Float] = [:]
+
+    /// People, faces and animals: anything that makes a photo more than "just food".
+    var livingThings: Int { max(humans, faces.count) + animals }
 }
 
 /// Runs the on-device models on a photo.
@@ -355,8 +393,9 @@ protocol SceneAnalyzing: Sendable {
 ///   subject model leaves out, merged into the subject mask when the photo has people;
 /// - faces (`VNDetectFaceRectanglesRequest`): faces get their own grade so skin of every tone is handled the way the
 ///   edits handled it;
+/// - people (`VNDetectHumanRectanglesRequest`): bodies even when no face is visible;
 /// - scene classification (`VNClassifyImageRequest`, ~1,300 labels) and animals (`VNRecognizeAnimalsRequest`):
-///   help pick the look.
+///   help pick the look, and tell food-only photos (no filter) from everything else.
 /// Each model fails independently (e.g. older devices or the simulator); whatever works is used.
 struct VisionSceneAnalyzer: SceneAnalyzing {
     func analyze(_ image: CGImage, classify: Bool) -> SceneAnalysis {
@@ -369,6 +408,12 @@ struct VisionSceneAnalyzer: SceneAnalyzing {
             analysis.faces = (faces.results ?? []).map(\.boundingBox)
         }
 
+        let humans = VNDetectHumanRectanglesRequest()
+        humans.upperBodyOnly = false
+        if (try? handler.perform([humans])) != nil {
+            analysis.humans = humans.results?.count ?? 0
+        }
+
         var subjects: CIImage?
         let instances = VNGenerateForegroundInstanceMaskRequest()
         if (try? handler.perform([instances])) != nil, let observation = instances.results?.first, !observation.allInstances.isEmpty,
@@ -377,7 +422,7 @@ struct VisionSceneAnalyzer: SceneAnalyzing {
         }
 
         // People present (subjects or faces): add the accurate person mask.
-        if subjects != nil || !analysis.faces.isEmpty {
+        if subjects != nil || !analysis.faces.isEmpty || analysis.humans > 0 {
             let people = VNGeneratePersonSegmentationRequest()
             people.qualityLevel = .accurate
             people.outputPixelFormat = kCVPixelFormatType_OneComponent8
@@ -404,6 +449,7 @@ struct VisionSceneAnalyzer: SceneAnalyzing {
         }
         let animals = VNRecognizeAnimalsRequest()
         if (try? handler.perform([animals])) != nil {
+            analysis.animals = animals.results?.count ?? 0
             for animal in animals.results ?? [] {
                 for label in animal.labels {
                     let key = label.identifier.lowercased()
@@ -503,9 +549,16 @@ struct PhotoFilterRenderer: Sendable {
         let input = CIImage(cgImage: image)
         let extent = input.extent
         let requested = filterID.flatMap { catalog.filter($0) }
+        if let requested, requested.definition.isPassthrough {
+            return Composite(image: input, foundSubject: false, faceCount: 0, filterID: requested.definition.id)
+        }
         let scene = analyzer.analyze(analysisImage, classify: requested == nil)
         let mask = scene.subjectMask.flatMap { $0.extent.width > 0 && $0.extent.height > 0 ? $0 : nil }
         let filter = requested ?? chooseFilter(for: analysisImage, scene: scene, mask: mask)
+        if filter.definition.isPassthrough {
+            // Food only: left exactly as it is.
+            return Composite(image: input, foundSubject: mask != nil, faceCount: scene.faces.count, filterID: filter.definition.id)
+        }
         let t = strength.fraction
 
         var output = filter.background.blended(strength: t).apply(to: input)
@@ -583,7 +636,7 @@ struct PhotoFilterRenderer: Sendable {
     /// Apple's labels + the subject/background colours decide the look.
     func chooseFilter(for analysis: CGImage, scene: SceneAnalysis, mask: CIImage?) -> PhotoFilter {
         let features = measure(analysis, mask: mask)
-        let id = FilterSelector(manifest: catalog.manifest).choose(features: features, labels: scene.labels)
+        let id = FilterSelector(manifest: catalog.manifest).choose(features: features, labels: scene.labels, livingThings: scene.livingThings)
         return catalog.filter(id) ?? catalog.filters[0]
     }
 
