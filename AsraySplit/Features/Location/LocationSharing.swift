@@ -2,9 +2,10 @@ import CoreLocation
 import Foundation
 import Observation
 
-/// Opt-in live location for the crew, plus one-shot fixes for "drop a pin in chat".
+/// Opt-in live location for one trip at a time, plus one-shot fixes for "drop a pin in chat".
 /// - While the app is open: updates every ~50 m.
-/// - In the background (if "Always" is allowed): iOS wakes the app on significant moves (~500 m).
+/// - Crew build only, in the background (if "Always" is allowed): iOS wakes the app on significant moves
+///   (~500 m). The public build has no background location mode and never asks for "Always".
 /// - Offline: the newest fix is kept on the phone and uploaded when there's a connection (older fixes
 ///   never overwrite newer ones on the server).
 @MainActor
@@ -13,8 +14,16 @@ final class LocationSharing: NSObject {
     private(set) var friends: [MemberLocation] = []
     private(set) var authorization: CLAuthorizationStatus = .notDetermined
     private(set) var lastFix: CLLocation?
-    private(set) var isSharing: Bool
+    /// The trip whose map is on screen (friends are listed for this trip).
     var tripID: TripID?
+    /// The one trip this phone shares its location with, if any. Opening another trip's map never shares there.
+    private(set) var sharingTripID: TripID?
+    /// True when sharing with the trip on screen.
+    var isSharing: Bool { sharingTripID != nil && sharingTripID == tripID }
+    /// Background updates need the `location` background mode, which only the crew build declares.
+    private let allowsBackground = BuildFlavor.isCrew
+    /// False in unit tests so no system permission prompt appears.
+    private let asksPermission: Bool
 
     private let service: any LocationService
     private let manager = CLLocationManager()
@@ -22,9 +31,14 @@ final class LocationSharing: NSObject {
     private var oneShot: [CheckedContinuation<CLLocation?, Never>] = []
     private let defaults = UserDefaults.standard
 
-    init(service: any LocationService) {
+    init(service: any LocationService, asksPermission: Bool = true) {
         self.service = service
-        isSharing = UserDefaults.standard.bool(forKey: "location.sharing")
+        self.asksPermission = asksPermission
+        if let raw = UserDefaults.standard.string(forKey: "location.sharingTrip") {
+            sharingTripID = UUID(uuidString: raw)
+        } else if BuildFlavor.isCrew, UserDefaults.standard.bool(forKey: "location.sharing") {
+            sharingTripID = CrewMember.tripID   // crew builds before per-trip sharing stored only a flag
+        }
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
@@ -36,36 +50,51 @@ final class LocationSharing: NSObject {
 
     // MARK: Sharing
 
+    /// Turns sharing with the trip on screen on or off. Turning it on stops sharing with any other trip.
     func setSharing(_ on: Bool) {
-        isSharing = on
-        defaults.set(on, forKey: "location.sharing")
         if on {
-            if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
-            else if authorization == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+            guard let tripID else { return }
+            if let previous = sharingTripID, previous != tripID { stopSharing() }
+            sharingTripID = tripID
+            defaults.set(tripID.uuidString, forKey: "location.sharingTrip")
+            if asksPermission {
+                if authorization == .notDetermined { manager.requestWhenInUseAuthorization() }
+                else if allowsBackground && authorization == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+            }
             startUpdates()
-        } else {
-            manager.allowsBackgroundLocationUpdates = false
-            manager.stopUpdatingLocation()
-            manager.stopMonitoringSignificantLocationChanges()
-            clearPending()
-            if let tripID { Task { try? await service.stopSharingLocation(tripID: tripID) } }
+        } else if isSharing {
+            stopSharing()
         }
+    }
+
+    /// Stops sharing everywhere and removes this phone's position from the server. Called on sign-out too.
+    func stopSharing() {
+        let trip = sharingTripID
+        sharingTripID = nil
+        defaults.removeObject(forKey: "location.sharingTrip")
+        defaults.removeObject(forKey: "location.sharing")
+        if allowsBackground { manager.allowsBackgroundLocationUpdates = false }
+        manager.stopUpdatingLocation()
+        manager.stopMonitoringSignificantLocationChanges()
+        clearPending()
+        if let trip { Task { try? await service.stopSharingLocation(tripID: trip) } }
     }
 
     /// Call when the app becomes active or the network returns.
     func resume() {
-        if isSharing { startUpdates() }
+        if sharingTripID != nil { startUpdates() }
         Task { await flushPending() }
     }
 
     private func startUpdates() {
-        guard isSharing, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else { return }
-        // Keep sharing while the phone is locked or in another app (blue status-bar pill shows it's on).
-        // Without this, friends' pins froze wherever they last had the app open.
-        manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
+        guard sharingTripID != nil, authorization == .authorizedWhenInUse || authorization == .authorizedAlways else { return }
+        if allowsBackground {
+            // Crew: keep sharing while the phone is locked or in another app (blue status-bar pill shows it's on).
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+        }
         manager.startUpdatingLocation()
-        if authorization == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
+        if allowsBackground && authorization == .authorizedAlways { manager.startMonitoringSignificantLocationChanges() }
     }
 
     // MARK: One-shot (chat pin)
@@ -101,7 +130,7 @@ final class LocationSharing: NSObject {
         let continuations = oneShot
         oneShot = []
         continuations.forEach { $0.resume(returning: location) }
-        guard isSharing else { return }
+        guard sharingTripID != nil else { return }
         // Throttle: at most once a minute unless moved 100 m.
         if let lastUploaded, location.timestamp.timeIntervalSince(lastUploaded.timestamp) < 60, location.distance(from: lastUploaded) < 100 { return }
         savePending(location)
@@ -109,7 +138,7 @@ final class LocationSharing: NSObject {
     }
 
     private func flushPending() async {
-        guard isSharing, let tripID, let pending = loadPending() else { return }
+        guard let tripID = sharingTripID, let pending = loadPending() else { return }
         do {
             try await service.updateMyLocation(tripID: tripID, latitude: pending.coordinate.latitude, longitude: pending.coordinate.longitude,
                                                accuracy: pending.horizontalAccuracy >= 0 ? pending.horizontalAccuracy : nil,
@@ -140,7 +169,7 @@ extension LocationSharing: CLLocationManagerDelegate {
         let status = manager.authorizationStatus
         Task { @MainActor in
             self.authorization = status
-            if self.isSharing && status == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
+            if self.allowsBackground && self.sharingTripID != nil && status == .authorizedWhenInUse { manager.requestAlwaysAuthorization() }
             self.startUpdates()
         }
     }

@@ -7,3 +7,4 @@ supabase/.temp/
 Config/Secrets.*.xcconfig
 !Config/Secrets.example.xcconfig
 supabase/functions/.env
+Config/Crew.xcconfig

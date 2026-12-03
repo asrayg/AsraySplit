@@ -1,14 +1,23 @@
 import XCTest
 
 /// Runs against the in-memory demo backend (`-uiTesting`), so no network or credentials are needed.
+/// The public (App Store) flavor opens on the trip list; the crew flavor opens on its one trip with a tab bar.
+/// Each test skips itself on the other flavor.
 final class CoreFlowUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testAddExpenseToCrewTripAndSeeBalance() {
+    private func launch(seeded: Bool) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-emptyDemo"]
+        app.launchArguments = ["-uiTesting"] + (seeded ? [] : ["-emptyDemo"])
         app.launch()
+        return app
+    }
 
+    private func isCrew(_ app: XCUIApplication) -> Bool {
+        app.tabBars.buttons["Plan"].waitForExistence(timeout: 8)
+    }
+
+    private func addRamen(_ app: XCUIApplication) {
         let addExpense = app.buttons["addExpense"]
         XCTAssertTrue(addExpense.waitForExistence(timeout: 10))
         addExpense.tap()
@@ -20,19 +29,78 @@ final class CoreFlowUITests: XCTestCase {
         amount.tap()
         amount.typeText("30")
         app.buttons["saveExpense"].tap()
-
         XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["Ramen"].waitForExistence(timeout: 10))
         app.swipeDown()
+    }
+
+    // MARK: Public flavor
+
+    func testCreateTripAddExpenseAndSeeBalance() throws {
+        let app = launch(seeded: false)
+        try XCTSkipIf(isCrew(app), "crew flavor")
+
+        let create = app.buttons["Create a trip"]
+        XCTAssertTrue(create.waitForExistence(timeout: 10))
+        create.tap()
+        let name = app.textFields["tripName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Kyoto\n")
+        let guest = app.textFields["Add a traveler’s name"]
+        app.swipeUp()
+        XCTAssertTrue(guest.waitForExistence(timeout: 5))
+        guest.tap()
+        guest.typeText("Kai\n")
+        app.buttons["saveTrip"].tap()
+
+        addRamen(app)
         app.buttons["balancesLink"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pays'")).firstMatch.waitForExistence(timeout: 10))
     }
 
-    func testOpensStraightIntoTheCrewTrip() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-emptyDemo"]
-        app.launch()
+    func testDemoTripShowsMoneyChatPhotosAndMap() throws {
+        let app = launch(seeded: true)
+        try XCTSkipIf(isCrew(app), "crew flavor")
+        let trip = app.staticTexts["Lisbon Escape"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 15))
+        trip.tap()
+        XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
+        let chat = app.buttons["chatLink"]
+        for _ in 0..<4 where !chat.isHittable { app.swipeUp() }
+        XCTAssertTrue(chat.exists && app.buttons["photosLink"].exists && app.buttons["mapLink"].exists)
+        XCTAssertFalse(app.staticTexts["Itinerary"].exists, "the crew guide must not appear in the public app")
+    }
+
+    func testSettingsOffersExportSignOutAndAccountDeletion() throws {
+        let app = launch(seeded: true)
+        try XCTSkipIf(isCrew(app), "crew flavor")
+        let settings = app.buttons["settingsButton"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 15))
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let export = app.buttons["Export my data"]
+        for _ in 0..<8 where !export.exists { app.swipeUp() }
+        XCTAssertTrue(export.exists)
+        for _ in 0..<6 where !app.buttons["Delete account"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.buttons["signOut"].exists)
+        XCTAssertTrue(app.buttons["Delete account"].exists)
+    }
+
+    // MARK: Crew flavor
+
+    func testAddExpenseToCrewTripAndSeeBalance() throws {
+        let app = launch(seeded: false)
+        try XCTSkipUnless(isCrew(app), "public flavor")
+        addRamen(app)
+        app.buttons["balancesLink"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'pays'")).firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testOpensStraightIntoTheCrewTrip() throws {
+        let app = launch(seeded: false)
+        try XCTSkipUnless(isCrew(app), "public flavor")
         XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 15))
         for tab in ["Money", "Chat", "Photos", "Plan", "Map"] {
             XCTAssertTrue(app.tabBars.buttons[tab].exists, "missing tab \(tab)")

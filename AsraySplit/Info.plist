@@ -41,6 +41,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CrewJoinCode</key>
+	<string>$(CREW_JOIN_CODE)</string>
 	<key>InviteHost</key>
 	<string>$(INVITE_HOST)</string>
 	<key>LSApplicationQueriesSchemes</key>
@@ -48,7 +50,7 @@
 		<string>venmo</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connect to friends’ iPhones nearby for chat and receipt reading without internet.</string>
+	<string>Connect to trip members’ iPhones nearby so chat and receipts work without internet.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_asraysplit._tcp</string>
@@ -57,15 +59,19 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Scan receipts so you can split them item by item.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Chat with and share receipts to friends’ iPhones nearby, even without internet.</string>
+	<string>Chat with and share receipts to trip members’ iPhones nearby, even without internet.</string>
+#ifdef CREW_BUILD
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Keep your spot on the crew map updated while the app is closed. You can turn sharing off any time on the Map screen.</string>
+#endif
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Show the crew where you are and drop your location in chat.</string>
+	<string>Show friends on your trip where you are, only while you choose to share, and drop your location in chat.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Save the shared trip album to your photo library.</string>
+	<string>Save photos from your trip album to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose receipt photos to split.</string>
+	<string>Choose receipt photos to split and photos to add to your trip album.</string>
+	<key>SupportEmail</key>
+	<string>$(SUPPORT_EMAIL)</string>
 	<key>SupabaseHost</key>
 	<string>$(SUPABASE_HOST)</string>
 	<key>SupabasePublishableKey</key>
@@ -79,7 +85,9 @@
 	<array>
 		<string>remote-notification</string>
 		<string>processing</string>
+#ifdef CREW_BUILD
 		<string>location</string>
+#endif
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

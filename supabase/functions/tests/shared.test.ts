@@ -79,6 +79,23 @@ test("push payloads hide details unless opted in", () => {
   assert.match((shown.aps as any).alert.body, /Dinner · €40/);
 });
 
+test("readable money text from the database is hidden unless lock-screen details are on", () => {
+  const job = { id: 2, user_id: "u", trip_id: "t", kind: "expense_created",
+    payload: { trip_id: "t", entity_id: "e", kind: "expense_created", title: "New split", body: "Sam added Dinner · $84.00" } };
+  const hidden = buildAPNsPayload(job, { tripName: "Lisbon", showDetails: false });
+  assert.equal((hidden.aps as any).alert.body, "A new expense was added");
+  assert.equal((hidden.aps as any).alert.title, "Lisbon");
+  assert.ok(!JSON.stringify(hidden).includes("84.00"));
+  const shown = buildAPNsPayload(job, { tripName: "Lisbon", showDetails: true });
+  assert.equal((shown.aps as any).alert.body, "Sam added Dinner · $84.00");
+  const settlement = buildAPNsPayload({ ...job, kind: "settlement_recorded", payload: { ...job.payload, kind: "settlement_recorded", body: "Sam paid Ana $10.00" } },
+    { showDetails: false });
+  assert.ok(!JSON.stringify(settlement).includes("$10.00"));
+  const chat = buildAPNsPayload({ ...job, kind: "chat_message", payload: { ...job.payload, kind: "chat_message", title: "Sam", body: "where u at" } },
+    { showDetails: false });
+  assert.equal((chat.aps as any).alert.body, "where u at");
+});
+
 test("quiet hours wrap around midnight", () => {
   const quiet = { start: "22:00:00", end: "07:00:00", timezone: "UTC" };
   assert.equal(inQuietHours(new Date("2026-10-20T23:30:00Z"), quiet), true);

@@ -4,6 +4,20 @@ This is the shortest path from the current release candidate to a live App Store
 
 ## What is left
 
+### Two flavors, one App Store record
+
+`main` and every branch except `crew-testflight` build the **public** app. `crew-testflight` builds the private crew
+app (see `docs/CURRENT_STATE.md`). Both use the bundle ID `com.asray.AsraySplit`, so the crew build is just a
+TestFlight build of the same app record. Once version 1.0 is public, keep crew builds on TestFlight only.
+
+**Before the next build of either flavor**, in the Apple Developer account, for `com.asray.AsraySplit`:
+- enable Sign in with Apple, Associated Domains, App Groups (`group.com.asray.AsraySplit`) and Push Notifications;
+- register `com.asray.AsraySplit.share` (Share Extension) with the same App Group.
+
+Xcode Cloud's automatic signing may set some of these up by itself; if signing fails, this is why. Also make sure
+the Xcode Cloud workflow uses a current Xcode, since App Store uploads need a recent SDK (this Mac has Xcode 15.2,
+which is too old to submit).
+
 ### Must finish before TestFlight
 
 - [ ] Create separate staging and production Supabase projects.
@@ -11,7 +25,7 @@ This is the shortest path from the current release candidate to a live App Store
 - [ ] Apply all migrations, deploy all Edge Functions, and add provider secrets.
 - [ ] In Apple Developer, create the production and staging App IDs, the App Group for the app and Share Extension, Sign in with Apple, Associated Domains, and APNs credentials.
 - [ ] Put the Apple development team ID in Xcode/project configuration and replace `TEAMID` in `web/.well-known/apple-app-site-association`.
-- [ ] Replace the support-email, legal-entity, publication-date, review-account, and App Store-ID placeholders.
+- [ ] Set `SUPPORT_EMAIL` in `Config/Base.xcconfig`. Replace the support-email, legal-entity, publication-date and App Store-ID placeholders in `web/`. (The Team ID in the association file is already filled.)
 - [ ] Host `web/` on `asraysplit.app` with HTTPS and the required universal-link rewrites.
 - [ ] Make a signed Release archive and validate it in Xcode Organizer.
 
@@ -34,7 +48,7 @@ Install the Supabase CLI, sign in, create the project in the Supabase dashboard,
 supabase login
 supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
-supabase functions deploy scan-receipt exchange-rates delete-account maintenance email-unsubscribe
+supabase functions deploy exchange-rates delete-account maintenance email-unsubscribe   # scan-receipt is unused: scanning is on-device
 ```
 
 Set the production secrets described in `OPERATIONS.md`: OpenAI, APNs, Sign in with Apple, Resend, email-link signing, and the invite host. Then configure the two Vault secrets used by the maintenance cron. Do not put service-role, OpenAI, APNs, Apple private, or Resend keys in an xcconfig or in git.

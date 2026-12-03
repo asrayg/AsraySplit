@@ -13,16 +13,19 @@
 
 ## Review notes
 
-- Tap **Explore the demo trip** on the sign-in screen for a fully featured demo (in-memory, nothing uploaded),
-  or sign in with the review account: `[review email]` (magic link delivered to a reviewer-accessible inbox —
-  set up before submission).
-- Receipt scanning: use any receipt photo, or "Choose a photo" with the sample in the review attachment.
-  Results are always shown for review before saving; offline/AI-unavailable falls back to on-device text recognition.
-- Invites: Trip → gear → Invite people shows a link, QR code and 8-character code.
+- **Sign in with Apple** with any Apple ID gives full access; no review credentials are needed. (The in-memory
+  demo exists only in builds without a backend, so it is not in the App Store build.)
+- Start by creating a trip (＋ → New trip). Add a traveler without an account to see splits and balances on one
+  device. Invites: trip → gear → Invite people shows a link, QR code and 8-character code.
+- Receipt scanning runs **on the device** (Apple Vision text recognition, plus Apple's on-device model where
+  available). Results are always shown for review before saving. Use any receipt photo, or "Choose a photo".
 - **Recording a payment does not move money.** Payment-app buttons only open Venmo/PayPal.
-- Account deletion: Settings → Delete account (type DELETE; Sign in with Apple users confirm with Apple so the
-  token is revoked).
-- Notifications are requested only after creating a first trip or enabling a notification setting.
+- Chat and photos are visible only to members of the same trip, who must be invited. Long-press someone else's
+  message, or use ⋯ on their photo, to **Report** it. Owners can remove members.
+- Location is shared only after turning on "Share my location" on a trip's map, only while the app is open.
+- Account deletion: avatar → Settings → Delete account (type DELETE; Sign in with Apple users confirm with Apple so
+  the token is revoked).
+- Notifications are requested after creating or joining a first trip.
 
 ## App Privacy answers
 
@@ -30,7 +33,9 @@
 | --- | --- | --- | --- | --- |
 | Email address | Yes | Yes | No | App functionality (sign-in) |
 | Name | Yes | Yes | No | App functionality (display name) |
-| Photos | Yes (receipts the user uploads) | Yes | No | App functionality |
+| Precise location | Yes (only when the user shares it with a trip) | Yes | No | App functionality |
+| Photos | Yes (receipts and trip album photos the user uploads) | Yes | No | App functionality |
+| Other user content (chat messages) | Yes | Yes | No | App functionality |
 | Other financial info (expenses) | Yes | Yes | No | App functionality |
 | User ID | Yes | Yes | No | App functionality |
 | Device ID (push token) | Yes | Yes | No | App functionality |
@@ -47,3 +52,5 @@ Matches `AsraySplit/Resources/PrivacyInfo.xcprivacy`. Export compliance: standar
 - [ ] Signed Release archive validated in Xcode Organizer; TestFlight internal → external
 - [ ] Screenshots: run `ScreenshotTests` with `TEST_RUNNER_SCREENSHOT_DIR` set on 6.7" and 6.1" simulators
 - [ ] Physical-device pass of QA_AND_RELEASE.md (two devices, offline, push, SIWA, account deletion)
+- [ ] `SUPPORT_EMAIL` set in `Config/Base.xcconfig` (in-app Report goes there) and on the web pages
+- [ ] Apply migrations `20261202000100` and `20261202000200` to production; set the crew code (OPERATIONS.md)

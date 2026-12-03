@@ -29,7 +29,7 @@ same rules as the server. Demo data never leaves the device.
 xcodebuild test -project AsraySplit.xcodeproj -scheme AsraySplit -destination 'platform=iOS Simulator,name=iPhone 15'
 scripts/db-test.sh                      # migrations + pgTAP on local Postgres (no Docker)
 supabase test db                        # same suite on the real Supabase stack
-node --test supabase/functions/tests/   # Edge Function logic (or: deno test)
+node --experimental-strip-types --test supabase/functions/tests/*.test.ts   # Edge Function logic (or: deno test)
 DB_FIXTURES_OUT=$PWD/AsraySplitTests/Fixtures scripts/db-test.sh   # refresh Swift contract fixtures
 ```
 
