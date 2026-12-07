@@ -5,6 +5,7 @@ import SwiftUI
 struct ChatView: View {
     let tripID: TripID
     @Environment(AppModel.self) private var app
+    @Environment(TripStore.self) private var store
     @State private var draft = ""
     @State private var announce = false
     @State private var pinning = false
@@ -13,11 +14,16 @@ struct ChatView: View {
     @State private var reactingTo: UUID?
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var viewingPhoto: TripPhoto?
-    static let quickReactions = ["❤️", "😂", "🔥", "👍", "😮", "🇵🇷"]
+    static var quickReactions: [String] { ["❤️", "😂", "🔥", "👍", "😮", BuildFlavor.isCrew ? "🇵🇷" : "🎉"] }
     @FocusState private var typing: Bool
 
-    /// Only Asray's phone gets the 📣 announcement button (the server enforces this too).
-    private var canAnnounce: Bool { UserDefaults.standard.string(forKey: AppModel.crewNameKey) == "Asray" }
+    /// Announcements notify everyone loudly, so only one person per trip can send them (the server enforces
+    /// this too): the trip owner, or Asray on the crew build's trip.
+    private var canAnnounce: Bool {
+        if BuildFlavor.isCrew { return UserDefaults.standard.string(forKey: AppModel.crewNameKey) == "Asray" }
+        guard let owner = store.trip(tripID)?.ownerId else { return false }
+        return owner == store.currentUserID
+    }
 
     private var chat: ChatStore { app.env.chat }
     private var nearby: NearbyMesh { app.env.nearby }
@@ -232,6 +238,11 @@ struct ChatView: View {
                 Button(role: .destructive) { Task { await chat.delete(message) } } label: { Label("Delete", systemImage: "trash") }
             }
             Button { UIPasteboard.general.string = message.body } label: { Label("Copy", systemImage: "doc.on.doc") }
+            if !mine {
+                Button(role: .destructive) {
+                    UIApplication.shared.open(app.env.config.reportURL(kind: "message", id: message.id, tripID: message.tripId))
+                } label: { Label("Report", systemImage: "exclamationmark.bubble") }
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 begin;
 \ir helpers/test_helpers.psql
+select private.set_crew_join_code('test-code');
 select plan(13);
 
 select 'c0ffee00-2026-4000-8000-00000000c0de'::uuid as trip \gset
@@ -13,8 +14,8 @@ insert into public.devices (user_id, apns_token, environment, bundle_id) values
   (:'asray', repeat('a', 64), 'sandbox', 'com.asray.AsraySplit'),
   (:'anoop', repeat('b', 64), 'sandbox', 'com.asray.AsraySplit');
 
-select tests.authenticate_as(:'asray');  select public.join_crew_trip('Asray') as j \gset
-select tests.authenticate_as(:'anoop');  select public.join_crew_trip('Anoop') as j \gset
+select tests.authenticate_as(:'asray');  select public.join_crew_trip('Asray', 'test-code') as j \gset
+select tests.authenticate_as(:'anoop');  select public.join_crew_trip('Anoop', 'test-code') as j \gset
 
 -- Chat → push to everyone except the sender, with readable text.
 select public.post_trip_message(:'trip', gen_random_uuid(), 'where u at') as m \gset

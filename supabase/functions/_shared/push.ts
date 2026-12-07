@@ -34,14 +34,17 @@ const GENERIC: Record<string, string> = {
 
 export function buildAPNsPayload(job: PushJob, context: PushContext): Record<string, unknown> {
   const generic = GENERIC[job.kind] ?? "Your trip was updated";
-  // Crew build: the database writes readable text (who/what/how much, chat text) into the job payload.
-  let body = job.payload.body ?? generic;
+  // The database writes readable text into the job (who/what/how much for money, the message for chat).
+  // Money text is shown only to people who allowed lock-screen details; chat and photo text always is.
+  const isMoney = job.kind.startsWith("expense_") || job.kind.startsWith("settlement_");
+  let body = isMoney && !context.showDetails ? generic : (job.payload.body ?? generic);
+  let title = isMoney && !context.showDetails ? (context.tripName ?? "AsraySplit") : (job.payload.title ?? context.tripName ?? "AsraySplit");
   if (context.showDetails && context.description) {
     body = `${context.actorName ?? "Someone"}: ${context.description}${context.amountText ? ` · ${context.amountText}` : ""}`;
   }
   return {
     aps: {
-      alert: { title: job.payload.title ?? context.tripName ?? "AsraySplit", body },
+      alert: { title, body },
       sound: "default",
       "thread-id": job.trip_id ?? "general",
       "mutable-content": 0,

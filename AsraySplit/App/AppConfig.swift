@@ -13,6 +13,11 @@ struct AppConfig: Sendable {
     var supportURL: URL
     var privacyURL: URL
     var termsURL: URL
+    /// Crew build only: the code that lets a phone claim (or re-claim) a name on the built-in trip.
+    /// Empty in the public build. Not a server secret: it only gates the crew trip's name picker.
+    var crewJoinCode: String = ""
+    /// Support address for reports and help; empty until configured (then reports open the support page).
+    var supportEmail: String = ""
 
     var isBackendConfigured: Bool { supabaseURL != nil && !supabasePublishableKey.isEmpty }
     /// Demo mode is allowed in debug builds and, explicitly, for App Review in any build.
@@ -42,8 +47,25 @@ struct AppConfig: Sendable {
             supportURL: URL(string: "https://\(webBase)/support")!,
             privacyURL: URL(string: "https://\(webBase)/privacy")!,
             termsURL: URL(string: "https://\(webBase)/terms")!)
+        let email = value("SupportEmail")
+        config.supportEmail = email.hasPrefix("$(") ? "" : email
+        let crewCode = value("CrewJoinCode")
+        config.crewJoinCode = crewCode.hasPrefix("$(") ? "" : crewCode
         // UI tests and previews always run against the in-memory backend.
         if processInfo.arguments.contains("-uiTesting") { config.supabaseURL = nil }
         return config
+    }
+
+    /// A pre-filled email reporting objectionable content (App Store Guideline 1.2). Contains only ids, never the content.
+    func reportURL(kind: String, id: UUID, tripID: TripID) -> URL {
+        guard !supportEmail.isEmpty else { return supportURL }
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = supportEmail
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: "Report \(kind)"),
+            URLQueryItem(name: "body", value: "Reported \(kind) id: \(id.uuidString)\nTrip id: \(tripID.uuidString)\n\nWhat's wrong with it:\n"),
+        ]
+        return components.url ?? supportURL
     }
 }

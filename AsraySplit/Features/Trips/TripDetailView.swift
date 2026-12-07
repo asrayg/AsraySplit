@@ -87,6 +87,24 @@ struct TripDetailView: View {
                 .accessibilityIdentifier("balancesLink")
                 NavigationLink(value: Route.receipts(trip.id)) { Label("Receipts", systemImage: "doc.text.image") }
                 NavigationLink(value: Route.activity(trip.id)) { Label("History", systemImage: "clock.arrow.circlepath") }
+                if !BuildFlavor.isCrew {
+                    NavigationLink { InsightsView(tripID: trip.id) } label: { Label("Insights", systemImage: "chart.pie") }
+                }
+            }
+
+            // The crew build shows these as tabs; the public build reaches them from each trip.
+            if !BuildFlavor.isCrew {
+                Section {
+                    NavigationLink(value: Route.chat(trip.id)) {
+                        Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                            .badge(app.env.chat.unreadCount(for: trip.id))
+                    }
+                    .accessibilityIdentifier("chatLink")
+                    NavigationLink(value: Route.photos(trip.id)) { Label("Photos", systemImage: "photo.on.rectangle.angled") }
+                        .accessibilityIdentifier("photosLink")
+                    NavigationLink(value: Route.map(trip.id)) { Label("Map", systemImage: "map") }
+                        .accessibilityIdentifier("mapLink")
+                }
             }
 
             Section {

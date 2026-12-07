@@ -16,7 +16,7 @@ struct AsraySplitApp: App {
             Task { @MainActor in
                 let work = Task { @MainActor in
                     let trips = (try? await environment.backend.trips.fetchTrips().map(\.id)) ?? []
-                    await environment.photos.sync(tripIDs: Array(Set(trips + [CrewMember.tripID])))
+                    await environment.photos.sync(tripIDs: Array(Set(trips + (BuildFlavor.isCrew ? [CrewMember.tripID] : []))))
                 }
                 task.expirationHandler = { work.cancel() }
                 await work.value

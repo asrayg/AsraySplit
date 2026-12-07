@@ -1,0 +1,7 @@
+// Copy to Config/Crew.xcconfig (git-ignored) to build the private crew TestFlight flavor locally.
+// Xcode Cloud writes it automatically on the crew-testflight branch (ci_scripts/ci_post_clone.sh).
+CREW_SWIFT_FLAGS = CREW_BUILD
+CREW_PLIST_DEFINES = CREW_BUILD=1
+// Must match the code set in the database (see supabase/migrations/20261202000100_public_release_hardening.sql).
+// Only needed for a phone to claim or re-claim a name; phones already signed in keep working without it.
+CREW_JOIN_CODE =

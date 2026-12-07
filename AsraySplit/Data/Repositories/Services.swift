@@ -41,8 +41,9 @@ protocol TripService: Sendable {
     func removeMember(tripID: TripID, userID: UserID) async throws -> Trip
     func transferOwnership(tripID: TripID, to userID: UserID) async throws -> Trip
     func leaveTrip(_ tripID: TripID, acknowledgeUnsettled: Bool) async throws
-    /// Crew build: joins the built-in trip as the named person (see migration 20261113000300).
-    func joinCrewTrip(name: String) async throws -> Trip
+    /// Crew build: joins the built-in trip as the named person (migrations 20261113000300, 20261202000100).
+    /// `code` is required to claim a name this account doesn't already hold.
+    func joinCrewTrip(name: String, code: String) async throws -> Trip
 }
 
 struct ExpensePage: Sendable {

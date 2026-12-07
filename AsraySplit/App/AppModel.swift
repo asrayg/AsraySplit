@@ -18,6 +18,8 @@ enum Route: Hashable {
 enum AppTab: String, Hashable { case money, chat, photos, plan, map }
 
 enum SheetRoute: Identifiable, Equatable {
+    case join(secret: String)
+    case createTrip
     case addExpense(TripID)
     case scanReceipt(TripID?)
     /// Opens the review for a scan job already started (e.g. an item shared from another app).
@@ -26,6 +28,8 @@ enum SheetRoute: Identifiable, Equatable {
 
     var id: String {
         switch self {
+        case .join(let secret): "join-\(secret)"
+        case .createTrip: "create-trip"
         case .addExpense(let trip): "add-\(trip)"
         case .scanReceipt(let trip): "scan-\(trip?.uuidString ?? "")"
         case .reviewScan(let trip, let job): "review-\(trip)-\(job)"
@@ -130,7 +134,9 @@ final class AppModel {
             }
             await env.store.start()
             await env.notifications.refreshAuthorization()
-            await env.notifications.scheduleWakeReminders(enabled: UserDefaults.standard.object(forKey: "trip.wakeReminders") as? Bool ?? true)
+            if BuildFlavor.isCrew {
+                await env.notifications.scheduleWakeReminders(enabled: UserDefaults.standard.object(forKey: "trip.wakeReminders") as? Bool ?? true)
+            }
             if let preferences = try? await env.backend.account.fetchNotificationPreferences() {
                 await env.notifications.scheduleDailyReminders(for: env.store.activeTrips, enabled: preferences.dailyReminder)
             }
@@ -151,16 +157,16 @@ final class AppModel {
         await demo.signInDemo()
     }
 
-    // MARK: Crew trip
+    // MARK: Crew trip (crew build only)
 
     private(set) var crewJoinError: String?
 
     /// Links this account to its person on the built-in Puerto Rico trip, then syncs. Idempotent.
     func joinCrewTrip() async {
-        guard phase == .ready, let name = UserDefaults.standard.string(forKey: Self.crewNameKey) ?? profile?.displayName else { return }
+        guard BuildFlavor.isCrew, phase == .ready, let name = UserDefaults.standard.string(forKey: Self.crewNameKey) ?? profile?.displayName else { return }
         crewJoinError = nil
         do {
-            _ = try await env.backend.trips.joinCrewTrip(name: name)
+            _ = try await env.backend.trips.joinCrewTrip(name: name, code: env.config.crewJoinCode)
             await store.syncNow()
         } catch {
             // Offline with a cached trip is fine; only surface the error when there's nothing to show.
@@ -180,17 +186,23 @@ final class AppModel {
         env.photos.displayName = name
         env.photos.knownTrips = { [weak self] in Set(self?.store.trips.map(\.trip.id) ?? []) }
         env.photos.scheduleOvernightSync()
-        env.location.tripID = CrewMember.tripID
+        if BuildFlavor.isCrew { env.location.tripID = CrewMember.tripID }
         guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
         eggs.appOpened()
         env.location.resume()
-        // Ask once for notifications (splits, chat, photos, announcements); registers the device for push.
-        Task { if env.notifications.authorization == .notDetermined { _ = await env.notifications.requestPermission() } }
+        // Crew: ask at once. Public: ask only once the person is in a trip, so the prompt has context.
+        if BuildFlavor.isCrew || !store.trips.isEmpty { requestNotificationsIfNeeded() }
         if OnDeviceReceiptAI.isAvailable {
             env.nearby.parseHandler = { lines, currency in await OnDeviceReceiptAI.structure(lines: lines, currency: currency) }
         }
         if env.nearby.isRunning { env.nearby.stop() }   // restart so peers see the current name
         env.nearby.start(displayName: name)
+    }
+
+    /// Asks once for notification permission (splits, payments, chat, photos); registers the device for push.
+    func requestNotificationsIfNeeded() {
+        guard !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
+        Task { if env.notifications.authorization == .notDetermined { _ = await env.notifications.requestPermission() } }
     }
 
     // MARK: Crew sign-in
@@ -237,15 +249,20 @@ final class AppModel {
 
     func open(_ link: DeepLink) {
         guard phase == .ready else { pendingLink = link; return }
+        // The crew build's root screen is its one trip; the public build's root is the trip list.
+        let root: (TripID) -> [Route] = { BuildFlavor.isCrew ? [] : [.trip($0)] }
         switch link {
-        case .join:
-            break   // Crew build: there's one built-in trip, no invites.
-        case .trip:
-            path = []   // the root screen is the trip
+        case .join(let secret):
+            if !BuildFlavor.isCrew { sheet = .join(secret: secret) }
+        case .trip(let trip):
+            tab = .money
+            path = root(trip)
         case .expense(let trip, let expense):
-            path = [.expense(trip, expense)]
+            tab = .money
+            path = root(trip) + [.expense(trip, expense)]
         case .balances(let trip):
-            path = [.balances(trip)]
+            tab = .money
+            path = root(trip) + [.balances(trip)]
         case .authCallback(let url):
             handle(url: url)
         }
@@ -290,6 +307,7 @@ final class AppModel {
 
     /// Signs out after the caller has confirmed losing `unsyncedCount` pending changes.
     func signOut() async {
+        env.location.stopSharing()
         if let token = env.notifications.deviceToken { try? await env.backend.account.unregisterDevice(token: token) }
         env.notifications.cancelAllLocal()
         do { try await env.backend.auth.signOut() } catch { Log.auth.error("Sign out failed; clearing local session anyway") }
@@ -301,6 +319,7 @@ final class AppModel {
 
     func deleteAccount(appleAuthorizationCode: String?) async throws {
         try await env.backend.account.deleteAccount(appleAuthorizationCode: appleAuthorizationCode)
+        env.location.stopSharing()
         env.notifications.cancelAllLocal()
         await env.store.wipeLocalData()
         isDemo = false

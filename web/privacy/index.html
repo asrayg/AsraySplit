@@ -9,22 +9,28 @@
 <ul>
   <li><strong>Account:</strong> your email address or Apple ID relay address, and the display name you choose.</li>
   <li><strong>Trip data:</strong> trips you create or join, the people in them, expenses, items, payments you record, tags and notes. Other members of a trip can see this data.</li>
-  <li><strong>Receipts:</strong> receipt photos or PDFs you upload and the text extracted from them. Photos are resized on your device and location/camera metadata is removed before upload.</li>
+  <li><strong>Receipts:</strong> receipt photos or PDFs you upload and the items you confirm from them. Photos are resized on your device and location/camera metadata is removed before upload.</li>
+  <li><strong>Chat and photos:</strong> messages you send in a trip’s chat, and photos you add to a trip’s album or chat. Location metadata is removed from album photos. Other members of that trip can see them.</li>
+  <li><strong>Location (optional):</strong> only if you turn on “Share my location” for a trip, your latest position is shared with that trip’s members while the app is open, until you turn it off. If you drop a pin in chat, that one location is sent as a message.</li>
   <li><strong>Device:</strong> a push-notification token, app version, locale and time zone, so we can deliver notifications.</li>
   <li><strong>Service records:</strong> timestamps and outcomes of receipt scans (never the receipt contents) to enforce fair-use limits and diagnose failures.</li>
 </ul>
 <p>We do not use advertising identifiers, do not track you across other apps or websites, and do not sell personal data.</p>
 
 <h2>How we use it</h2>
-<p>Only to provide the app: syncing trips between members, calculating balances, reading receipts you choose to scan, sending notifications you enable, preventing abuse, and support.</p>
+<p>Only to provide the app: syncing trips between members, calculating balances, reading receipts you choose to scan, delivering chat, photos and shared locations to your trip, sending notifications you enable, preventing abuse, and support.</p>
 
-<h2>Receipt scanning and AI</h2>
-<p>When you scan a receipt, the image is sent from our servers to an AI service provider (currently OpenAI) to extract line items. The request contains only the image — not your name, email or trip details — and is sent with data retention for training disabled. Results are suggestions you review before anything is saved. If you’re offline or prefer not to use AI, the app can read receipts on your device or you can enter items manually.</p>
+<h2>Receipt scanning and on-device AI</h2>
+<p>Receipts are read on your iPhone. Apple’s on-device text recognition finds the words and, on iPhones with Apple Intelligence, Apple’s on-device model sorts them into items, tax and tip. No AI service outside your device receives the receipt. If your iPhone can’t sort the items and a member of the same trip is nearby with a capable iPhone, the recognized text (not the image) is sent directly to that phone over Bluetooth or Wi‑Fi and only the result comes back. Results are suggestions you review before anything is saved, and you can always enter items manually.</p>
+<p>Photo filters are also chosen and applied on your iPhone; filtered previews are never uploaded.</p>
+
+<h2>Nearby phones</h2>
+<p>To keep chat and receipts working without internet, the app connects directly to trip members’ iPhones nearby using Apple’s peer-to-peer networking. Only trip content you already share with those members (messages, photos, receipt text) is exchanged.</p>
 
 <h2>Service providers</h2>
 <ul>
   <li>Supabase (database, authentication, file storage, server functions)</li>
-  <li>OpenAI (receipt text extraction)</li>
+  <li>Resend (sign-in and settle-up reminder emails)</li>
   <li>Apple (Sign in with Apple, push notifications)</li>
   <li>European Central Bank reference rates via Frankfurter (exchange rates; no personal data is sent)</li>
 </ul>
@@ -32,8 +38,9 @@
 <h2>Retention and deletion</h2>
 <ul>
   <li>Trip data is kept until the trip is deleted by its owner or you delete your account.</li>
-  <li>You can delete any receipt image you uploaded at any time; it is removed from storage.</li>
-  <li><strong>Delete your account</strong> in the app under Settings → Delete account. This deletes your profile, devices, the receipt images you uploaded, and trips only you belong to. Shared trips are transferred to another member and your name in them is replaced with “Former traveler” so the remaining members’ balances stay correct.</li>
+  <li>You can delete any receipt image or album photo you uploaded, and edit or delete your chat messages, at any time.</li>
+  <li>Your shared location is replaced each time it updates and removed when you turn sharing off.</li>
+  <li><strong>Delete your account</strong> in the app under Settings → Delete account. This deletes your profile, devices, the receipt images and photos you uploaded, the chat messages you sent, your shared location, and trips only you belong to. Shared trips are transferred to another member and your name in them is replaced with “Former traveler” so the remaining members’ balances stay correct.</li>
   <li>Invite brute-force logs are kept 7 days; delivered notification records 30 days.</li>
 </ul>
 

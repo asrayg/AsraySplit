@@ -11,7 +11,7 @@ struct RootView: View {
             case .launching:
                 LaunchView()
             case .signedOut:
-                SignInView()
+                if BuildFlavor.isCrew { CrewSignInView() } else { SignInView() }
             case .needsProfile:
                 ProfileSetupView()
             case .ready:
@@ -76,7 +76,43 @@ struct AppMark: View {
 @MainActor
 struct MainView: View {
     @Environment(AppModel.self) private var app
-    @Environment(TripStore.self) private var store
+
+    var body: some View {
+        @Bindable var app = app
+        Group {
+            if BuildFlavor.isCrew { CrewMainView() } else { PublicMainView() }
+        }
+        .task(id: app.profile?.displayName) { app.startNearby() }
+        .sheet(item: $app.sheet) { sheet in
+            switch sheet {
+            case .join(let secret): JoinTripView(secret: secret)
+            case .createTrip: TripEditorView(existing: nil)
+            case .addExpense(let trip): ExpenseEditorView(tripID: trip, editing: nil)
+            case .scanReceipt(let trip): ScanReceiptView(initialTripID: trip)
+            case .reviewScan(let trip, let job): ScanReceiptView(initialTripID: trip, initialJobID: job)
+            case .settleUp(let trip, let transfer): SettleUpView(tripID: trip, suggestion: transfer)
+            }
+        }
+    }
+}
+
+/// App Store build: a list of the person's trips; each trip links to its money, chat, photos and map.
+@MainActor
+struct PublicMainView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        NavigationStack(path: $app.path) {
+            TripsHomeView().withRoutes()
+        }
+    }
+}
+
+/// Crew build: one built-in trip, so its sections are tabs.
+@MainActor
+struct CrewMainView: View {
+    @Environment(AppModel.self) private var app
 
     private let trip = CrewMember.tripID
 
@@ -102,18 +138,9 @@ struct MainView: View {
                 .tabItem { Label("Plan", systemImage: "calendar") }
                 .tag(AppTab.plan)
 
-            NavigationStack { CrewMapView(tripID: trip).withRoutes() }
+            NavigationStack { TripMapView(tripID: trip).withRoutes() }
                 .tabItem { Label("Map", systemImage: "map.fill") }
                 .tag(AppTab.map)
-        }
-        .task(id: app.profile?.displayName) { app.startNearby() }
-        .sheet(item: $app.sheet) { sheet in
-            switch sheet {
-            case .addExpense(let trip): ExpenseEditorView(tripID: trip, editing: nil)
-            case .scanReceipt(let trip): ScanReceiptView(initialTripID: trip)
-            case .reviewScan(let trip, let job): ScanReceiptView(initialTripID: trip, initialJobID: job)
-            case .settleUp(let trip, let transfer): SettleUpView(tripID: trip, suggestion: transfer)
-            }
         }
     }
 }
@@ -131,7 +158,7 @@ extension View {
             case .receipts(let id): ReceiptsView(tripID: id)
             case .chat(let id): ChatView(tripID: id)
             case .photos(let id): TripPhotosView(tripID: id)
-            case .map(let id): CrewMapView(tripID: id)
+            case .map(let id): TripMapView(tripID: id)
             }
         }
     }
