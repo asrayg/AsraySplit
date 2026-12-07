@@ -356,6 +356,14 @@ struct PhotoViewer: View {
                         }
                         .accessibilityLabel(Text(showFilter ? "Share with filter" : "Share"))
                     }
+                    if photo.uploaderId != app.authState.userID {
+                        Menu {
+                            Button(role: .destructive) {
+                                UIApplication.shared.open(app.env.config.reportURL(kind: "photo", id: photo.id, tripID: photo.tripId))
+                            } label: { Label("Report photo", systemImage: "exclamationmark.bubble") }
+                        } label: { Image(systemName: "ellipsis.circle").font(.system(size: 24)) }
+                        .accessibilityLabel(Text("More"))
+                    }
                 }
                 .foregroundStyle(.white).padding(.horizontal, 16).padding(.top, 8)
                 Spacer()

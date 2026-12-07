@@ -15,6 +15,8 @@ struct ScanReviewView: View {
     @State private var saving = false
     @State private var error: AppError?
     @State private var showImage = false
+    @State private var askTaxPercent = false
+    @AppStorage("scan.lastTaxPercent") private var taxPercentText = ""
 
     var body: some View {
         Form {
@@ -136,11 +138,17 @@ struct ScanReviewView: View {
                 }
                 // Only when there's no printed total to go by; otherwise the shortfall fix above is exact.
                 if (model.taxMinor ?? 0) == 0 && model.declaredTotalMinor == nil && model.itemsSum > 0 && model.ride == nil {
-                    let pr = model.taxAmount(percent: ScanReviewModel.puertoRicoSalesTax)
-                    Button { model.applyTax(percent: ScanReviewModel.puertoRicoSalesTax) } label: {
-                        Label("Add PR sales tax 11.5% (\(Money(minorUnits: pr, currency: model.currency).formatted()))", systemImage: "plus.circle.fill")
+                    if BuildFlavor.isCrew {
+                        let pr = model.taxAmount(percent: ScanReviewModel.puertoRicoSalesTax)
+                        Button { model.applyTax(percent: ScanReviewModel.puertoRicoSalesTax) } label: {
+                            Label("Add PR sales tax 11.5% (\(Money(minorUnits: pr, currency: model.currency).formatted()))", systemImage: "plus.circle.fill")
+                        }
+                        .font(.subheadline)
+                    } else {
+                        Button { askTaxPercent = true } label: { Label("Add sales tax…", systemImage: "plus.circle.fill") }
+                            .font(.subheadline)
+                            .accessibilityIdentifier("addSalesTax")
                     }
-                    .font(.subheadline)
                 }
                 extra("Subtotal (printed)", $model.subtotalMinor, field: "subtotal")
                 extra("Tax / VAT", $model.taxMinor, field: "tax")
@@ -181,6 +189,19 @@ struct ScanReviewView: View {
         }
         .screenBackground()
         .navigationTitle(model.editing == nil ? "Review receipt" : "Edit receipt")
+        .alert("Add sales tax", isPresented: $askTaxPercent) {
+            TextField("Percent, e.g. 8.875", text: $taxPercentText).keyboardType(.decimalPad)
+            Button("Cancel", role: .cancel) {}
+            Button("Add") {
+                let text = taxPercentText.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "%", with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                if let percent = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), percent > 0, percent < 100 {
+                    model.applyTax(percent: percent)
+                }
+            }
+        } message: {
+            Text("Tax is added on top of the items and split in proportion to what each person had.")
+        }
         .sheet(isPresented: $showImage) {
             if let image { ZoomableImage(image: image) }
         }

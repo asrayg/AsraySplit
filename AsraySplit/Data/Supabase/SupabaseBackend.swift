@@ -198,8 +198,8 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
 
     func previewInvite(secret: String) async throws -> InvitePreview { try await inviteRPC("preview_invite", ["p_secret": .string(secret)]) }
 
-    func joinCrewTrip(name: String) async throws -> Trip {
-        try await rpc("join_crew_trip", ["p_name": .string(name)])
+    func joinCrewTrip(name: String, code: String) async throws -> Trip {
+        try await rpc("join_crew_trip", ["p_name": .string(name), "p_code": .string(code)])
     }
 
     func acceptInvite(secret: String, claimParticipantID: ParticipantID?) async throws -> Trip {

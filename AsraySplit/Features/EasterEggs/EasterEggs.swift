@@ -28,11 +28,18 @@ final class EasterEggs {
     var toast: (String) -> Void = { _ in }
     private var taps: [String: [Date]] = [:]
 
-    init() { found = Set(UserDefaults.standard.stringArray(forKey: "eggs.found") ?? []) }
+    /// Crew build only: the eggs are inside jokes for one trip.
+    let isEnabled: Bool
+
+    init(isEnabled: Bool = BuildFlavor.isCrew) {
+        self.isEnabled = isEnabled
+        found = Set(UserDefaults.standard.stringArray(forKey: "eggs.found") ?? [])
+    }
 
     var foundCount: Int { found.count }
 
     func trigger(_ egg: Egg, _ message: String? = nil, rain emojis: [String]? = nil) {
+        guard isEnabled else { return }
         if let emojis { rain = Rain(emojis: emojis) }
         if let message { toast(message) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)

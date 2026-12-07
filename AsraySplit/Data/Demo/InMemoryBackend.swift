@@ -234,7 +234,7 @@ extension InMemoryBackend {
 
 extension InMemoryBackend {
     /// Demo: create the crew trip locally if it doesn't exist yet.
-    func joinCrewTrip(name: String) async throws -> Trip {
+    func joinCrewTrip(name: String, code: String) async throws -> Trip {
         if let trip = try? await fetchTrip(CrewMember.tripID) { return trip }
         var draft = TripDraft()
         draft.id = CrewMember.tripID

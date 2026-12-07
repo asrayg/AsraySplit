@@ -1,6 +1,6 @@
 # Current state
 
-Updated: 2026-10-20
+Updated: 2026-12-02
 
 ## Verified in this environment
 
@@ -161,3 +161,43 @@ privacy manifest, privacy/terms/support pages (`web/`).
   remembered on the phone; default Recently added). Right: the green pill "Select".
 - No refresh button: photos sync on Wi-Fi automatically, and pulling down on the grid syncs now.
 - "Recent first" and "Oldest first" use the date the photo was taken (EXIF), falling back to when it was added.
+
+## Public App Store flavor (2026-12-02)
+
+`main` now builds **two products** from one codebase, chosen by the `CREW_BUILD` compile flag (`BuildFlavor.isCrew`):
+
+| | Public (default, App Store) | Crew (`crew-testflight` branch only) |
+| --- | --- | --- |
+| Sign-in | Sign in with Apple, email magic link | "Who are you?" picker (anonymous) |
+| Home | Trip list; create, join by link/QR/code | The built-in Puerto Rico trip, tab bar |
+| Trip | Money, balances, receipts, history, insights, chat, photos, map | Same, as tabs, plus Plan (guide) |
+| Settings | Profile, notifications, photos, export, legal, sign out, delete account | Same minus sign out / delete account |
+| Location | Per-trip, while the app is open only (no `location` background mode, no "Always") | Background updates as before |
+| Extras | Share Extension; generic "Add sales tax…"; announcements by trip owner | Easter eggs, PR wake reminders, PR 11.5% tax, Asray-only announcements |
+
+- **How the flavor is chosen:** `Config/Base.xcconfig` includes the git-ignored `Config/Crew.xcconfig`, which
+  `ci_scripts/ci_post_clone.sh` writes only when `CI_BRANCH = crew-testflight`. Info.plist is preprocessed
+  (`INFOPLIST_PREPROCESS`) so the crew-only location keys exist only in the crew build.
+- **Server hardening** (`20261202000100_public_release_hardening.sql`):
+  - Claiming a crew name now needs the crew code. Before, any signed-in user could call
+    `join_crew_trip('Asray')` and take over that person's data.
+  - Announcements are generalized to "trip owner".
+  - Per-category push preferences are restored, and membership/receipt pushes are back.
+  - The dispatcher hides money amounts unless "Show amounts on lock screen" is on; crew members get it on.
+- **Data coverage** (`20261202000200_account_data_coverage.sql`): account deletion removes your messages, photos
+  (both copies) and shared location. Trip deletion removes photo files. The export includes messages, photos and
+  location.
+- **UGC:** "Report" on others' chat messages and photos emails `SUPPORT_EMAIL` with the item and trip ids.
+- **Privacy:** the manifest adds precise location and other user content; the privacy policy describes on-device
+  receipt reading (no OpenAI), chat, photos, location and nearby-phone exchange.
+
+### Verified 2026-12-02 (this Mac, Xcode 15.2, iPhone 15 simulator)
+
+| Suite | Result |
+| --- | --- |
+| Public flavor: build, 134 unit tests (the photo-library smoke test skips without simulator photo access), 5 CoreFlow UI tests (3 run, 2 crew-only skipped) | pass |
+| Crew flavor: build, 134 unit tests, CoreFlow UI tests (2 run, 3 public-only skipped) | pass (first run on a cold simulator timed out on both crew UI tests; re-run passed; unmodified `main` passes the same way) |
+| Edge Function logic (16) | pass (`node --experimental-strip-types --test supabase/functions/tests/*.test.ts`) |
+| Database: all 21 migrations apply on Postgres 16; 18 test files, 247 assertions | pass **with a pgTAP stand-in**. pgTAP isn't installed here (installing it was blocked), so a small replacement for `plan/ok/is/throws_ok/lives_ok/results_eq/finish` was used. CI (`supabase test db`) must confirm with real pgTAP. |
+
+Not run: ScreenshotTests, Release archive/signing, physical devices, real Supabase, APNs, Sign in with Apple.

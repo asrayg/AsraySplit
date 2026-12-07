@@ -18,7 +18,16 @@ final class ScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting"] + (contentSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
-        XCTAssertTrue(app.navigationBars["Puerto Rico Thanksgiving"].waitForExistence(timeout: 15))
+        if app.tabBars.buttons["Plan"].waitForExistence(timeout: 8) {
+            // Crew flavor opens on its one trip.
+            XCTAssertTrue(app.navigationBars["Puerto Rico Thanksgiving"].waitForExistence(timeout: 15))
+        } else {
+            let trip = app.staticTexts["Lisbon Escape"]
+            XCTAssertTrue(trip.waitForExistence(timeout: 15))
+            capture("01-trips\(suffix)")
+            trip.tap()
+            XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
+        }
         capture("02-trip\(suffix)")
         let balances = app.buttons["balancesLink"].firstMatch
         for _ in 0..<4 where !balances.isHittable { app.swipeUp() }

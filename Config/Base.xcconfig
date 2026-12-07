@@ -5,4 +5,13 @@ CURRENT_PROJECT_VERSION = 2026112803
 SUPABASE_HOST =
 SUPABASE_PUBLISHABLE_KEY =
 INVITE_HOST = asraysplit.app
+// Where in-app "Report" and support emails go. Must be set before App Store submission.
+SUPPORT_EMAIL =
 APNS_ENVIRONMENT = development
+
+// Build flavor. Empty = the public App Store app. The crew TestFlight build sets these in the git-ignored
+// Crew.xcconfig, which ci_scripts/ci_post_clone.sh writes on the crew-testflight branch (see Crew.example.xcconfig).
+CREW_SWIFT_FLAGS =
+CREW_PLIST_DEFINES =
+CREW_JOIN_CODE =
+#include? "Crew.xcconfig"

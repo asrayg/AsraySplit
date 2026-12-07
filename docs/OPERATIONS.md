@@ -54,6 +54,17 @@ Auth settings live in `supabase/config.toml` (`supabase config push`): Apple pro
 Host `web/` at the invite domain (rewrite `/join/*` → `/join/index.html` and `/trip/*` → `/trip/index.html`) (`INVITE_HOST`, default `asraysplit.app`), replacing `TEAMID` in
 `web/.well-known/apple-app-site-association` and serving it as `application/json` without redirects.
 
+## Crew TestFlight code
+
+The public app and the crew TestFlight build share one Supabase project. Claiming a name on the built-in crew trip
+needs a code. Phones that already hold their name never need it, so you only need one to let a crew member onto a
+new or reinstalled phone. Until a code is set, new claims are refused.
+
+1. In the SQL editor (as postgres): `select private.set_crew_join_code('<pick a code>');` Pass `''` to turn
+   claiming off again.
+2. In Xcode Cloud, open the crew workflow, then Environment, and add `CREW_JOIN_CODE` = the same code (mark it
+   secret). `ci_post_clone.sh` writes it into the crew build only.
+
 ## Limits (tunable without deploys)
 
 `private.app_limits`: `receipt_scans_per_day` (25), `receipt_scans_per_month` (300),
