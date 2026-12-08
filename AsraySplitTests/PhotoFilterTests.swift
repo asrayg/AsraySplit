@@ -221,7 +221,11 @@ final class PhotoFilterTests: XCTestCase {
                                     subject: nil, subjectArea: 0)
         XCTAssertEqual(selector.choose(features: between, labels: ["snow": 0.9]), "snow_day")
         XCTAssertEqual(selector.choose(features: between, labels: ["forest": 0.9]), "rainforest")
-        XCTAssertEqual(selector.choose(features: between, labels: ["sunset_sunrise": 0.9]), "beach_sunset", "whole words of multi-word labels count")
+        // Halfway between the beach and rainforest photos' colours: rainforest on colour alone, a sunset label tips it.
+        let beachOrForest = SceneFeatures(background: Self.stats(luma: 0.57, warmth: 0.106, green: 0.013, chroma: 0.187, bright: 0.096),
+                                          subject: nil, subjectArea: 0)
+        XCTAssertEqual(selector.choose(features: beachOrForest, labels: [:]), "rainforest")
+        XCTAssertEqual(selector.choose(features: beachOrForest, labels: ["sunset_sunrise": 0.9]), "beach_sunset", "whole words of multi-word labels count")
         XCTAssertEqual(selector.choose(features: between, labels: ["dog": 0.9]), "snow_day")
         // A label can't drag a bright green daytime photo into the night look.
         XCTAssertEqual(selector.choose(features: between, labels: ["nightclub": 0.9]), "rainforest")

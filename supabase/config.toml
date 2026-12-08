@@ -9,7 +9,7 @@ max_rows = 1000
 major_version = 15
 
 [auth]
-site_url = "https://asraysplit.app"
+site_url = "https://asraysplit.asraygopa.com"
 additional_redirect_urls = ["asraysplit://auth-callback"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
@@ -37,7 +37,7 @@ host = "smtp.resend.com"
 port = 465
 user = "resend"
 pass = "env(RESEND_API_KEY)"
-admin_email = "no-reply@asraysplit.app"
+admin_email = "asraysplit@asraygopa.com"
 sender_name = "Asray Split"
 
 [auth.rate_limit]

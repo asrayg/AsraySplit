@@ -83,7 +83,7 @@ export async function dispatchEmail(admin: SupabaseClient, limit = 50): Promise<
   const apiKey = optionalEnv("RESEND_API_KEY"), from = optionalEnv("EMAIL_FROM"), secret = optionalEnv("EMAIL_LINK_SECRET");
   const { data, error } = await admin.rpc("claim_email_jobs", { p_limit: limit });
   if (error || !data?.length) return stats;
-  const webBase = `https://${optionalEnv("INVITE_HOST") ?? "asraysplit.app"}`;
+  const webBase = `https://${optionalEnv("INVITE_HOST") ?? "asraysplit.asraygopa.com"}`;
   const functionsBase = `${optionalEnv("SUPABASE_URL")}/functions/v1`;
   for (const job of data as EmailJob[]) {
     if (!apiKey || !from || !secret) {
