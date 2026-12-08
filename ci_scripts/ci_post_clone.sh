@@ -8,7 +8,7 @@ set -eu
 cd "$CI_PRIMARY_REPOSITORY_PATH"
 
 if [ "${CI_BRANCH:-}" = "crew-testflight" ]; then
-  printf 'CREW_SWIFT_FLAGS = CREW_BUILD\nCREW_PLIST_DEFINES = CREW_BUILD=1\nCREW_JOIN_CODE = %s\n' "${CREW_JOIN_CODE:-}" > Config/Crew.xcconfig
+  printf 'CREW_SWIFT_FLAGS = CREW_BUILD\nCREW_PLIST_DEFINES = CREW_BUILD=1\nAPP_ICON_NAME = AppIcon-Crew\nCREW_JOIN_CODE = %s\n' "${CREW_JOIN_CODE:-}" > Config/Crew.xcconfig
   echo "Building the crew flavor"
 else
   rm -f Config/Crew.xcconfig

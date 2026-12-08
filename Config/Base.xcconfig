@@ -4,9 +4,9 @@ MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 2026112803
 SUPABASE_HOST =
 SUPABASE_PUBLISHABLE_KEY =
-INVITE_HOST = asraysplit.app
+INVITE_HOST = asraysplit.asraygopa.com
 // Where in-app "Report" and support emails go. Must be set before App Store submission.
-SUPPORT_EMAIL =
+SUPPORT_EMAIL = asray@the-brik.com
 APNS_ENVIRONMENT = development
 
 // Build flavor. Empty = the public App Store app. The crew TestFlight build sets these in the git-ignored
@@ -14,4 +14,6 @@ APNS_ENVIRONMENT = development
 CREW_SWIFT_FLAGS =
 CREW_PLIST_DEFINES =
 CREW_JOIN_CODE =
+// Home-screen icon. The crew build swaps in its group photo (AppIcon-Crew); the public app never compiles it.
+APP_ICON_NAME = AppIcon
 #include? "Crew.xcconfig"
