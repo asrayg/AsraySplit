@@ -5,11 +5,7 @@ import SwiftUI
 @MainActor
 struct SignInView: View {
     @Environment(AppModel.self) private var app
-    @State private var email = ""
-    @State private var sentTo: String?
-    @State private var isWorking = false
     @State private var nonce = ""
-    @State private var showEmail = false
 
     var body: some View {
         ScrollView {
@@ -22,7 +18,7 @@ struct SignInView: View {
                         .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    feature("receipt", "Scan receipts and assign items to people")
+                    feature("doc.text.viewfinder", "Scan receipts and assign items to people")
                     feature("wifi.slash", "Add expenses offline — they sync when you’re back")
                     feature("arrow.left.arrow.right", "See who owes whom, simplified")
                 }
@@ -41,23 +37,13 @@ struct SignInView: View {
                         .frame(height: 50)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                        if let sentTo {
-                            Label("Check \(sentTo) for a sign-in link.", systemImage: "envelope.badge")
-                                .font(.subheadline).foregroundStyle(Color.brand)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else if showEmail {
-                            TextField("Email address", text: $email)
-                                .textContentType(.emailAddress).keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                .padding(14).background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
-                            Button { Task { await sendLink() } } label: {
-                                if isWorking { ProgressView() } else { Text("Email me a sign-in link") }
-                            }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .disabled(!email.contains("@") || isWorking)
-                        } else {
-                            Button("Continue with email") { showEmail = true }.buttonStyle(SecondaryButtonStyle())
+                        HStack {
+                            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
+                            Text("or").font(.footnote).foregroundStyle(.secondary)
+                            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
                         }
+                        .padding(.vertical, 4)
+                        EmailPasswordForm()
                     }
                     if app.env.demoBackend != nil {
                         Button {
@@ -82,18 +68,6 @@ struct SignInView: View {
 
     private func feature(_ icon: String, _ text: LocalizedStringKey) -> some View {
         Label { Text(text).font(.subheadline) } icon: { Image(systemName: icon).foregroundStyle(Color.brand).frame(width: 28) }
-    }
-
-    private func sendLink() async {
-        isWorking = true
-        defer { isWorking = false }
-        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            try await app.env.backend.auth.sendMagicLink(to: address)
-            sentTo = address
-        } catch {
-            app.report(error)
-        }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {
