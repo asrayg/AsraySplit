@@ -97,14 +97,14 @@ final class CoreFlowUITests: XCTestCase {
         let link = app.buttons["appIconLink"]
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         link.tap()
-        let sunset = app.buttons["appIcon-Sunset"]
-        XCTAssertTrue(sunset.waitForExistence(timeout: 5))
-        sunset.tap()
+        let forest = app.buttons["appIcon-Forest"]
+        XCTAssertTrue(forest.waitForExistence(timeout: 5))
+        forest.tap()
         // iOS confirms with an alert ("You have changed the icon for …").
         let ok = app.alerts.buttons["OK"].exists ? app.alerts.buttons["OK"] : XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["OK"]
         if ok.waitForExistence(timeout: 5) { ok.tap() }
-        XCTAssertTrue(sunset.waitForExistence(timeout: 5))
-        XCTAssertTrue(sunset.isSelected, "the picked icon is marked as selected")
+        XCTAssertTrue(forest.waitForExistence(timeout: 5))
+        XCTAssertTrue(forest.isSelected, "the picked icon is marked as selected")
         // Put it back so other tests and screenshots see the default icon.
         app.buttons["appIcon-Default"].tap()
         if ok.waitForExistence(timeout: 5) { ok.tap() }
