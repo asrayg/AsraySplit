@@ -71,7 +71,7 @@ Publish the contents of `web/` at `https://asraysplit.asraygopa.com`. Configure 
 Before publishing:
 
 1. Replace `TEAMID` with the Apple Developer Team ID.
-2. Replace `id0000000000` with the real App Store ID once Apple assigns it.
+2. The App Store ID is `id6834583281` (already used in `web/`).
 3. Replace every bracketed legal/support placeholder.
 4. Confirm the support, privacy, and terms pages return HTTP 200 over HTTPS.
 

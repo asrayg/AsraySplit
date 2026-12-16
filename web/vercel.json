@@ -20,12 +20,5 @@
         }
       ]
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "destination": "/support",
-      "permanent": false
-    }
   ]
 }
