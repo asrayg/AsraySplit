@@ -2,8 +2,8 @@
 
 ## Metadata
 
-- **Name:** AsraySplit · **Subtitle:** Split trip costs, receipt by receipt
-- **Category:** Finance (secondary: Travel) · **Age rating:** 4+ (no objectionable content; no gambling; no UGC sharing beyond invited trip members)
+- **Name:** Asray Split · **Subtitle:** Split trip costs with friends (30-char limit)
+- **Category:** Finance (secondary: Travel) · **Age rating:** assigned by App Store Connect from the questionnaire (Messaging and Chat = Yes, Shared Location = Yes; all mature content, gambling, UGC, web access and ads = None/No)
 - **Keywords:** split,expenses,travel,trip,group,receipt,bill,share,costs,settle,friends,vacation
 - **Description (first lines):** Split trip costs fairly with friends. Scan a receipt and tap who had what, or add an
   expense in seconds — even offline. Asray Split keeps everyone's balance exact to the cent in any currency and
@@ -12,7 +12,7 @@
   · **Marketing URL:** https://asraysplit.asraygopa.com · **Support email:** asray@the-brik.com
 - **Promotional text (170 max):** Scan a receipt, tap who had what, and see exactly who owes whom — to the cent, in
   any currency, even offline. Built for trips with friends.
-- **Screenshots:** `appstore/screenshots/6.7/` (1290×2796, required) and `6.5/` (1242×2688), from `ScreenshotTests`
+- **Screenshots:** `appstore/screenshots/6.3/` (1206×2622, uploaded to ASC's 6.3" slot, resized from 6.7), `6.7/` (1290×2796) and `6.5/` (1242×2688), from `ScreenshotTests`
   in the public build's demo data. Regenerate: see "Screenshots" below.
 
 ### Description
