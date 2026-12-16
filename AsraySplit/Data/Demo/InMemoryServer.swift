@@ -18,6 +18,7 @@ actor InMemoryServer {
     private(set) var receipts: [UUID: Receipt] = [:]
     private var receiptData: [UUID: Data] = [:]
     private(set) var tripIcons: [String: Data] = [:]
+    private var itineraries: [TripID: TripItinerary] = [:]
     private var preferences: [UserID: NotificationPreferences] = [:]
     private var devices: [String: UserID] = [:]
     private var nextActivityID: Int64 = 1
@@ -203,6 +204,7 @@ actor InMemoryServer {
         settlements = settlements.filter { $0.value.tripId != tripID }
         activity.removeAll { $0.tripId == tripID }
         receipts = receipts.filter { $0.value.tripId != tripID }
+        itineraries[tripID] = nil
         notify(tripID)
     }
 
@@ -622,5 +624,46 @@ actor InMemoryServer {
         profiles[user] = nil
         preferences[user] = nil
         devices = devices.filter { $0.value != user }
+    }
+}
+
+// MARK: Itinerary (mirrors get_trip_itinerary / save_trip_itinerary)
+
+extension InMemoryServer {
+    func itinerary(_ tripID: TripID, for user: UserID) throws -> TripItinerary {
+        try gate()
+        try require(user, tripID)
+        return itineraries[tripID] ?? .empty(tripID)
+    }
+
+    func saveItinerary(_ save: ItinerarySave, expectedRevision: Int, by user: UserID) throws -> TripItinerary {
+        try gate()
+        try require(user, save.tripID, .admin, allowArchived: false)
+        guard save.days.count <= ItineraryLimits.maxDays else { throw AppError.validation(code: "itinerary_too_large", message: nil) }
+        for day in save.days {
+            if let date = day.date, PostgresDate.parse(date) == nil || date.count != 10 { throw AppError.validation(code: "invalid_itinerary", message: nil) }
+            if (day.title?.count ?? 0) > ItineraryLimits.maxTitle { throw AppError.validation(code: "invalid_itinerary", message: nil) }
+            guard day.items.count <= ItineraryLimits.maxItemsPerDay else { throw AppError.validation(code: "itinerary_too_large", message: nil) }
+            for item in day.items {
+                let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard (1...ItineraryLimits.maxTitle).contains(title.count), (item.time?.count ?? 0) <= ItineraryLimits.maxTime,
+                      (item.place?.count ?? 0) <= ItineraryLimits.maxPlace, (item.notes?.count ?? 0) <= ItineraryLimits.maxNotes
+                else { throw AppError.validation(code: "invalid_itinerary", message: nil) }
+            }
+        }
+        if (save.source?.text?.count ?? 0) > ItineraryLimits.maxSourceText || (save.source?.ref?.count ?? 0) > ItineraryLimits.maxSourceRef {
+            throw AppError.validation(code: "itinerary_too_large", message: nil)
+        }
+        let current = itineraries[save.tripID] ?? .empty(save.tripID)
+        guard current.revision == expectedRevision else { throw AppError.conflict(code: "revision_conflict", currentRevision: current.revision) }
+        var next = current
+        next.days = save.days
+        if let source = save.source {
+            next.sourceKind = source.kind; next.sourceRef = source.ref; next.sourceText = source.text
+        }
+        next.revision += 1
+        next.updatedAt = clock()
+        itineraries[save.tripID] = next
+        return next
     }
 }

@@ -3,7 +3,7 @@ import Supabase
 
 /// Production backend: Supabase Auth (Keychain-persisted sessions with automatic refresh),
 /// PostgREST RPCs, Storage, Edge Functions and Realtime.
-final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, @unchecked Sendable {
+final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, ItineraryService, @unchecked Sendable {
     let client: SupabaseClient
     private let redirectURL = URL(string: "asraysplit://auth-callback")!
 
@@ -18,7 +18,7 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
     }
 
     var backend: Backend {
-        Backend(kind: .supabase, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self)
+        Backend(kind: .supabase, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self, itinerary: self)
     }
 
     // MARK: Error mapping
@@ -634,5 +634,25 @@ extension SupabaseBackend {
                 Task { await client.removeChannel(channel) }
             }
         }
+    }
+}
+
+// MARK: ItineraryService
+
+extension SupabaseBackend {
+    func fetchItinerary(tripID: TripID) async throws -> TripItinerary {
+        try await rpc("get_trip_itinerary", ["p_trip_id": .string(tripID.sortKey)])
+    }
+
+    func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary {
+        let days = try JSONCoding.decoder.decode(JSONValue.self, from: JSONCoding.encoder.encode(save.days))
+        return try await rpc("save_trip_itinerary", [
+            "p_trip_id": .string(save.tripID.sortKey),
+            "p_expected_revision": .integer(Int64(expectedRevision)),
+            "p_days": days,
+            "p_source_kind": Self.json(save.source?.kind.rawValue),
+            "p_source_ref": Self.json(save.source?.ref),
+            "p_source_text": Self.json(save.source?.text),
+        ])
     }
 }

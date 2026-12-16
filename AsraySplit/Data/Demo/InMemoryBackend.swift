@@ -2,7 +2,7 @@ import Foundation
 
 /// Client-side adapter that talks to an `InMemoryServer` as one signed-in user. Two adapters over the
 /// same server behave like two devices/users of one Supabase project.
-final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, @unchecked Sendable {
+final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, ItineraryService, @unchecked Sendable {
     let server: InMemoryServer
     private let lock = NSLock()
     private var state: AuthState
@@ -17,7 +17,7 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     }
 
     var backend: Backend {
-        Backend(kind: .demo, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self)
+        Backend(kind: .demo, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self, itinerary: self)
     }
 
     private func user() throws -> UserID {
@@ -271,4 +271,13 @@ extension InMemoryBackend {
     func stopSharingLocation(tripID: TripID) async throws { await DemoLocations.shared.remove(tripID, try user()) }
     func listMemberLocations(tripID: TripID) async throws -> [MemberLocation] { await DemoLocations.shared.list(tripID) }
     func locationChanges(tripID: TripID) -> AsyncStream<Void> { AsyncStream { _ in } }
+}
+
+// MARK: ItineraryService
+
+extension InMemoryBackend {
+    func fetchItinerary(tripID: TripID) async throws -> TripItinerary { try await server.itinerary(tripID, for: user()) }
+    func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary {
+        try await server.saveItinerary(save, expectedRevision: expectedRevision, by: user())
+    }
 }

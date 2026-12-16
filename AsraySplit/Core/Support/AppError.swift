@@ -104,6 +104,8 @@ enum AppError: Error, Equatable, Sendable, Identifiable {
     }
 
     private static let validationMessages: [String: String] = [
+        "invalid_itinerary": String(localized: "Every plan item needs a title, and dates must be real days."),
+        "itinerary_too_large": String(localized: "This itinerary is too long. Remove some days or items and try again."),
         "invalid_credentials": String(localized: "That email and password don’t match. Check them or reset your password."),
         "email_not_confirmed": String(localized: "Confirm your email first — tap the link we sent you, then sign in."),
         "email_exists": String(localized: "An account with this email already exists. Sign in instead."),
