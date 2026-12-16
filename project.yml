@@ -56,7 +56,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: $(APP_ICON_NAME)
         # Icons people can switch to in Settings → App icon (AppIconPicker.swift).
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Classic AppIcon-Sunset AppIcon-Ocean AppIcon-Midnight
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon-Classic AppIcon-Forest AppIcon-Ocean AppIcon-Midnight
         PRODUCT_NAME: AsraySplit
     scheme:
       testTargets: [AsraySplitTests, AsraySplitUITests]

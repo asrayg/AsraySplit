@@ -51,6 +51,10 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws { await signInDemo() }
     func sendMagicLink(to email: String) async throws { await signInDemo() }
     func signInAnonymously() async throws { await signInDemo() }
+    func signUp(email: String, password: String) async throws -> SignUpOutcome { await signInDemo(); return .signedIn }
+    func signIn(email: String, password: String) async throws { await signInDemo() }
+    func sendPasswordReset(to email: String) async throws {}
+    func updatePassword(_ newPassword: String) async throws {}
     func handleAuthCallback(_ url: URL) async throws -> Bool { false }
     func signOut() async throws { setState(.signedOut) }
 

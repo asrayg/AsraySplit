@@ -10,11 +10,15 @@ major_version = 15
 
 [auth]
 site_url = "https://asraysplit.asraygopa.com"
-additional_redirect_urls = ["asraysplit://auth-callback"]
+# auth-callback/reset: password-reset emails (the app asks for a new password after this one).
+additional_redirect_urls = ["asraysplit://auth-callback", "asraysplit://auth-callback/reset"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
-# The public app signs in with Apple or an email link. The crew TestFlight build signs in anonymously behind its
+# Passwords: 8+ characters with letters and digits (mirrored in PasswordRules.swift).
+minimum_password_length = 8
+password_requirements = "letters_digits"
+# The public app signs in with Apple, email + password, or an email link. The crew TestFlight build signs in anonymously behind its
 # "Who are you?" picker; anonymous accounts can't reach any trip they aren't invited to (RLS), and claiming a crew
 # name needs the crew code (migration 20261202000100).
 enable_anonymous_sign_ins = true
@@ -22,7 +26,8 @@ enable_anonymous_sign_ins = true
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
-enable_confirmations = false
+# Email+password sign-ups must confirm their address (matches production).
+enable_confirmations = true
 max_frequency = "60s"
 
 [auth.external.apple]
@@ -41,7 +46,7 @@ admin_email = "asraysplit@asraygopa.com"
 sender_name = "Asray Split"
 
 [auth.rate_limit]
-email_sent = 10
+email_sent = 100
 sign_in_sign_ups = 30
 token_verifications = 30
 

@@ -7,7 +7,7 @@ import UIKit
 enum AppIconChoice: String, CaseIterable, Identifiable {
     case standard = "Default"
     case classic = "Classic"
-    case sunset = "Sunset"
+    case forest = "Forest"
     case ocean = "Ocean"
     case midnight = "Midnight"
 

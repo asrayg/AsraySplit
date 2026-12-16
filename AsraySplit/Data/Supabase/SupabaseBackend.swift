@@ -55,11 +55,27 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
             default: return .server(message: body["message"] as? String)
             }
         }
-        if let error = error as? AuthError {
-            if case .sessionMissing = error { return .notAuthenticated }
+        if let error = error as? AuthError { return mapAuth(error) }
+        return error.asAppError
+    }
+
+    /// Sign-in/sign-up failures become readable validation errors; anything else means the session is gone.
+    static func mapAuth(_ error: AuthError) -> AppError {
+        if case .sessionMissing = error { return .notAuthenticated }
+        if case .weakPassword = error { return .validation(code: "weak_password", message: nil) }
+        switch error.errorCode {
+        case .invalidCredentials: return .validation(code: "invalid_credentials", message: nil)
+        case .emailNotConfirmed: return .validation(code: "email_not_confirmed", message: nil)
+        case .userAlreadyExists, .emailExists: return .validation(code: "email_exists", message: nil)
+        case .weakPassword: return .validation(code: "weak_password", message: nil)
+        case .samePassword: return .validation(code: "same_password", message: nil)
+        case .validationFailed, ErrorCode(rawValue: "email_address_invalid"): return .validation(code: "invalid_email", message: nil)
+        case .overEmailSendRateLimit, .overRequestRateLimit: return .rateLimited(message: nil)
+        case .signupDisabled: return .validation(code: "signup_disabled", message: nil)
+        default:
+            if case .api = error { return .server(message: error.message) }
             return .notAuthenticated
         }
-        return error.asAppError
     }
 
     private func call<T>(_ body: () async throws -> T) async throws -> T {
@@ -124,6 +140,30 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
     func sendMagicLink(to email: String) async throws {
         try await call { try await client.auth.signInWithOTP(email: email, redirectTo: redirectURL, shouldCreateUser: true) }
     }
+
+    func signUp(email: String, password: String) async throws -> SignUpOutcome {
+        try await call {
+            let response = try await client.auth.signUp(email: email, password: password, redirectTo: redirectURL)
+            if case .session = response { return .signedIn }
+            return .confirmEmail
+        }
+    }
+
+    func signIn(email: String, password: String) async throws {
+        try await call { _ = try await client.auth.signIn(email: email, password: password) }
+    }
+
+    func sendPasswordReset(to email: String) async throws {
+        try await call { try await client.auth.resetPasswordForEmail(email, redirectTo: Self.passwordResetURL) }
+    }
+
+    func updatePassword(_ newPassword: String) async throws {
+        try await call { _ = try await client.auth.update(user: UserAttributes(password: newPassword)) }
+    }
+
+    /// Reset emails come back here so the app knows to ask for a new password (PKCE codes don't say why they
+    /// were issued). Must be in the project's redirect allow list.
+    static let passwordResetURL = URL(string: "asraysplit://auth-callback/reset")!
 
     func signInAnonymously() async throws {
         try await call { _ = try await client.auth.signInAnonymously() }

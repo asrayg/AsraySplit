@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var exportURL: URL?
     @State private var exporting = false
     @State private var confirmSignOut = false
+    @State private var changingPassword = false
     @State private var unsynced = 0
     @State private var confirmDelete = false
     @State private var deleteText = ""
@@ -99,6 +100,11 @@ struct SettingsView: View {
 
                 if !BuildFlavor.isCrew {
                 Section {
+                    if let email = app.authState.email, !app.isDemo {
+                        LabeledContent("Signed in as", value: email)
+                        Button("Change password") { changingPassword = true }
+                            .accessibilityIdentifier("changePassword")
+                    }
                     Button("Sign out") { Task { unsynced = await store.unsyncedCount(); confirmSignOut = true } }
                         .accessibilityIdentifier("signOut")
                     Button("Delete account", role: .destructive) { confirmDelete = true }
@@ -117,6 +123,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { saveProfile(); dismiss() } } }
             .task { await load() }
+            .sheet(isPresented: $changingPassword) { NewPasswordView() }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button(unsynced > 0 ? "Sign out and discard \(unsynced) change(s)" : "Sign out", role: .destructive) {
                     Task { dismiss(); await app.signOut() }

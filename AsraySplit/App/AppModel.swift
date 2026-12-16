@@ -62,6 +62,8 @@ final class AppModel {
     var sheet: SheetRoute?
     var toast: Toast?
     var presentedError: AppError?
+    /// Set after a password-reset link signs the user in; RootView asks for a new password.
+    var needsNewPassword = false
     private(set) var isDemo = false
 
     let env: AppEnvironment
@@ -236,7 +238,10 @@ final class AppModel {
     func handle(url: URL) {
         if url.scheme == "asraysplit", url.host == "auth-callback" {
             Task {
-                do { _ = try await env.backend.auth.handleAuthCallback(url) } catch { presentedError = error.asAppError }
+                do {
+                    let handled = try await env.backend.auth.handleAuthCallback(url)
+                    if handled, url.path == "/reset" { needsNewPassword = true }
+                } catch { presentedError = error.asAppError }
             }
             return
         }

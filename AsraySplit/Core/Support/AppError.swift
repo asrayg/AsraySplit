@@ -104,6 +104,13 @@ enum AppError: Error, Equatable, Sendable, Identifiable {
     }
 
     private static let validationMessages: [String: String] = [
+        "invalid_credentials": String(localized: "That email and password don’t match. Check them or reset your password."),
+        "email_not_confirmed": String(localized: "Confirm your email first — tap the link we sent you, then sign in."),
+        "email_exists": String(localized: "An account with this email already exists. Sign in instead."),
+        "weak_password": String(localized: "Choose a stronger password: at least 8 characters with letters and numbers."),
+        "same_password": String(localized: "Your new password must be different from the old one."),
+        "invalid_email": String(localized: "Enter a valid email address."),
+        "signup_disabled": String(localized: "New accounts can’t be created right now."),
         "invalid_amount": String(localized: "Enter an amount other than zero."),
         "description_required": String(localized: "Add a short description."),
         "allocations_mismatch": String(localized: "Everyone’s shares must add up to the total."),

@@ -19,6 +19,7 @@ struct RootView: View {
             }
         }
         .animation(.default, value: app.phase)
+        .sheet(isPresented: $app.needsNewPassword) { NewPasswordView() }
         .overlay {
             if let rain = app.eggs.rain {
                 EmojiRain(emojis: rain.emojis) { app.eggs.clearRain() }.id(rain.id)
