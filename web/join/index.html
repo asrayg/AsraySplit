@@ -3,27 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join a trip — Asray Split</title>
+  <meta name="description" content="Open in Asray Split on your iPhone.">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <title>Join a trip</title>
-  <style>
-    :root { --bg: #f4f7f6; --fg: #0b1a14; --brand: #0b7f57; --muted: #4b5b55; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #090e12; --fg: #eef5f2; --brand: #6eedb5; --muted: #9fb2ab; } }
-    body { margin: 0; font: 17px/1.5 -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--fg); }
-    main { max-width: 480px; margin: 0 auto; padding: 48px 16px; text-align: center; }
-    a.button { display: block; margin: 16px 0; padding: 14px; border-radius: 14px; background: var(--brand); color: var(--bg); text-decoration: none; font-weight: 600; }
-    code { font-size: 1.4em; letter-spacing: .1em; }
-    p { color: var(--muted); }
-  </style>
+  <meta name="apple-itunes-app" content="app-id=6834583281">
+  <meta property="og:title" content="Asray Split">
+  <meta property="og:description" content="Open in Asray Split on your iPhone.">
+  <meta property="og:image" content="https://asraysplit.asraygopa.com/img/og.png">
+  <meta property="og:site_name" content="Asray Split">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#062a22">
+  <link rel="icon" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<main>
-  <h1>You’re invited to a trip</h1>
+  <header class="topbar">
+    <div class="wrap">
+      <nav aria-label="Main">
+        <a class="brand" href="/"><img src="/img/icon.png" alt=""><span>Asray Split</span></a>
+        <div class="links"><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+      </nav>
+    </div>
+  </header>
+  <main class="center">
+    <img class="appicon" src="/img/icon.png" alt="Asray Split icon">
+    <h1>You’re invited to a trip</h1>
   <p>Open this link on your iPhone with Asray Split installed to join. If the app isn’t installed yet, get it first and then tap the link again.</p>
   <a class="button" id="open" href="#">Open in Asray Split</a>
-  <a class="button" href="https://apps.apple.com/app/id6834583281">Get Asray Split</a>
+  <a class="button secondary" href="https://apps.apple.com/app/id6834583281">Get Asray Split</a>
   <p>Have a short code instead? In the app, tap <strong>+</strong> → <strong>Join with code</strong>.</p>
-</main>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a href="/">Home</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:asray@the-brik.com">Contact</a>
+      <p>© 2026 Asray Gopa. Apple, the Apple logo and App Store are trademarks of Apple Inc.</p>
+    </div>
+  </footer>
 <script>
   // The invite token stays in the URL fragment/path only; nothing is sent to analytics.
   var token = location.pathname.split("/").filter(Boolean)[1] || new URLSearchParams(location.search).get("code") || "";
