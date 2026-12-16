@@ -41,7 +41,8 @@ struct JoinTripView: View {
     private func content(_ preview: InvitePreview) -> some View {
         ScrollView {
             VStack(spacing: 20) {
-                Text(preview.emoji).font(.system(size: 56)).accessibilityHidden(true)
+                // Non-members can't read the private icon bucket, so the invite shows the trip's emoji.
+                TripIconView(emoji: preview.emoji, size: 84)
                 Text(preview.name).font(.title.bold()).multilineTextAlignment(.center)
                 VStack(spacing: 4) {
                     if let inviter = preview.invitedBy { Text("Invited by \(inviter)").foregroundStyle(.secondary) }

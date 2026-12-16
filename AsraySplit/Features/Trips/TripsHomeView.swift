@@ -106,11 +106,7 @@ struct TripRow: View {
 
     var body: some View {
         AdaptiveStack(spacing: 14) {
-            Text(trip.emoji)
-                .font(.title)
-                .frame(width: 52, height: 52)
-                .background(Color(hex: trip.colorHex).opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityHidden(true)
+            TripIconView(trip: trip, size: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text(trip.name).font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)

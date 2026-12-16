@@ -56,6 +56,8 @@ struct Trip: Identifiable, Codable, Hashable, Sendable {
     var ownerId: UserID?
     var name: String
     var emoji: String
+    /// Storage path of the trip's photo icon in the `trip-icons` bucket; nil shows `emoji`.
+    var iconPath: String?
     var colorHex: String
     var startDate: Date?
     var endDate: Date?

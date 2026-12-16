@@ -81,6 +81,8 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     func removeMember(tripID: TripID, userID: UserID) async throws -> Trip { try await server.removeMember(tripID, member: userID, by: user()) }
     func transferOwnership(tripID: TripID, to userID: UserID) async throws -> Trip { try await server.transferOwnership(tripID, to: userID, by: user()) }
     func leaveTrip(_ tripID: TripID, acknowledgeUnsettled: Bool) async throws { try await server.leaveTrip(tripID, acknowledge: acknowledgeUnsettled, by: user()) }
+    func setTripIcon(tripID: TripID, jpeg: Data?) async throws -> Trip { try await server.setTripIcon(tripID, jpeg: jpeg, by: user()) }
+    func downloadTripIcon(path: String) async throws -> Data { try await server.tripIcon(path, for: user()) }
 
     // MARK: LedgerService
 
