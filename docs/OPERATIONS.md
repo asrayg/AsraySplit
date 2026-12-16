@@ -28,9 +28,11 @@ supabase secrets set OPENAI_API_KEY=... RECEIPT_MODEL=gpt-4.1-mini \
 3. Set function secrets and push auth config:
 
 ```sh
-supabase secrets set RESEND_API_KEY=re_... EMAIL_FROM="Asray Split <reminders@asraysplit.app>" \
-  EMAIL_LINK_SECRET="$(openssl rand -hex 32)" INVITE_HOST=asraysplit.app
-RESEND_API_KEY=re_... supabase config push   # auth emails (magic links) go through smtp.resend.com
+supabase secrets set RESEND_API_KEY=re_... EMAIL_FROM="Asray Split <asraysplit@asraygopa.com>" \
+  EMAIL_LINK_SECRET="$(openssl rand -hex 32)" INVITE_HOST=asraysplit.asraygopa.com
+# Auth emails (magic links): set SMTP in Dashboard → Authentication → Emails → SMTP (smtp.resend.com:465, user
+# "resend", password = the API key). Avoid `supabase config push` unless APPLE_CLIENT_ID/APPLE_SIGNIN_SECRET hold
+# the real values: it uploads the whole [auth] section and would overwrite Sign in with Apple.
 supabase functions deploy email-unsubscribe maintenance
 ```
 
@@ -51,7 +53,7 @@ select vault.create_secret('<service-role-key>', 'service_role_key');
 Auth settings live in `supabase/config.toml` (`supabase config push`): Apple provider, redirect
 `asraysplit://auth-callback`, anonymous sign-ins disabled, rate limits. Configure custom SMTP before launch.
 
-Host `web/` at the invite domain (rewrite `/join/*` → `/join/index.html` and `/trip/*` → `/trip/index.html`) (`INVITE_HOST`, default `asraysplit.app`), replacing `TEAMID` in
+Host `web/` at the invite domain (rewrite `/join/*` → `/join/index.html` and `/trip/*` → `/trip/index.html`) (`INVITE_HOST`, default `asraysplit.asraygopa.com`), replacing `TEAMID` in
 `web/.well-known/apple-app-site-association` and serving it as `application/json` without redirects.
 
 ## Crew TestFlight code
