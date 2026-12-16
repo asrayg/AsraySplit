@@ -214,7 +214,7 @@ struct TripEditorView: View {
                     // The trip exists; a failed photo upload shouldn't lose it. Fall back to the emoji.
                     app.show(Toast(message: String(localized: "The photo couldn’t be uploaded. You can add it later."), style: .warning))
                 }
-                app.path = [.trip(trip.id)]
+                app.openTrip(trip.id)
                 app.show(Toast(message: String(localized: "\(trip.name) created"), style: .success))
                 if app.env.notifications.authorization == .notDetermined { await app.env.notifications.requestPermission() }
             }

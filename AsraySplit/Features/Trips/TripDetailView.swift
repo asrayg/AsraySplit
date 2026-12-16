@@ -92,22 +92,11 @@ struct TripDetailView: View {
                 }
             }
 
-            // The crew build shows these as tabs; the public build reaches them from each trip.
-            Section {
-                NavigationLink(value: Route.itinerary(trip.id)) { Label("Itinerary", systemImage: "calendar") }
-                    .accessibilityIdentifier("itineraryLink")
-            }
-            if !BuildFlavor.isCrew {
+            // The App Store build shows the itinerary as the Plan tab; the crew build's Plan tab is its built-in guide.
+            if BuildFlavor.isCrew {
                 Section {
-                    NavigationLink(value: Route.chat(trip.id)) {
-                        Label("Chat", systemImage: "bubble.left.and.bubble.right")
-                            .badge(app.env.chat.unreadCount(for: trip.id))
-                    }
-                    .accessibilityIdentifier("chatLink")
-                    NavigationLink(value: Route.photos(trip.id)) { Label("Photos", systemImage: "photo.on.rectangle.angled") }
-                        .accessibilityIdentifier("photosLink")
-                    NavigationLink(value: Route.map(trip.id)) { Label("Map", systemImage: "map") }
-                        .accessibilityIdentifier("mapLink")
+                    NavigationLink(value: Route.itinerary(trip.id)) { Label("Itinerary", systemImage: "calendar") }
+                        .accessibilityIdentifier("itineraryNavLink")
                 }
             }
 
