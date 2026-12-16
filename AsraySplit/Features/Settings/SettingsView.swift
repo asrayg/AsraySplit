@@ -28,6 +28,13 @@ struct SettingsView: View {
                     if app.isDemo { Label("Demo mode · data stays on this iPhone", systemImage: "theatermasks").foregroundStyle(.secondary) }
                 }
 
+                if UIApplication.shared.supportsAlternateIcons {
+                    Section {
+                        NavigationLink { AppIconPicker() } label: { Label("App icon", systemImage: "app.badge") }
+                            .accessibilityIdentifier("appIconLink")
+                    }
+                }
+
                 Section {
                     NavigationLink { SyncIssuesView() } label: {
                         LabeledContent("Sync") {

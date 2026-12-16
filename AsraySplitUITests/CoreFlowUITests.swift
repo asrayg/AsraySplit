@@ -88,6 +88,28 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Delete account"].exists)
     }
 
+    func testChangeAppIcon() throws {
+        let app = launch(seeded: true)
+        _ = isCrew(app)
+        let settings = app.buttons["settingsButton"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 30))
+        settings.tap()
+        let link = app.buttons["appIconLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        let sunset = app.buttons["appIcon-Sunset"]
+        XCTAssertTrue(sunset.waitForExistence(timeout: 5))
+        sunset.tap()
+        // iOS confirms with an alert ("You have changed the icon for …").
+        let ok = app.alerts.buttons["OK"].exists ? app.alerts.buttons["OK"] : XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["OK"]
+        if ok.waitForExistence(timeout: 5) { ok.tap() }
+        XCTAssertTrue(sunset.waitForExistence(timeout: 5))
+        XCTAssertTrue(sunset.isSelected, "the picked icon is marked as selected")
+        // Put it back so other tests and screenshots see the default icon.
+        app.buttons["appIcon-Default"].tap()
+        if ok.waitForExistence(timeout: 5) { ok.tap() }
+    }
+
     // MARK: Crew flavor
 
     func testAddExpenseToCrewTripAndSeeBalance() throws {

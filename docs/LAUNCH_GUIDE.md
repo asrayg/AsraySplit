@@ -26,7 +26,7 @@ which is too old to submit).
 - [ ] In Apple Developer, create the production and staging App IDs, the App Group for the app and Share Extension, Sign in with Apple, Associated Domains, and APNs credentials.
 - [ ] Put the Apple development team ID in Xcode/project configuration and replace `TEAMID` in `web/.well-known/apple-app-site-association`.
 - [ ] Set `SUPPORT_EMAIL` in `Config/Base.xcconfig`. Replace the support-email, legal-entity, publication-date and App Store-ID placeholders in `web/`. (The Team ID in the association file is already filled.)
-- [ ] Host `web/` on `asraysplit.app` with HTTPS and the required universal-link rewrites.
+- [ ] Host `web/` on `asraysplit.asraygopa.com` with HTTPS and the required universal-link rewrites.
 - [ ] Make a signed Release archive and validate it in Xcode Organizer.
 
 ### Must verify before public launch
@@ -66,12 +66,12 @@ Use `OPERATIONS.md` as the authoritative command-level runbook; it also covers m
 
 ## Deploy the website and universal links
 
-Publish the contents of `web/` at `https://asraysplit.app`. Configure clean routes so `/join/*` serves `/join/index.html` and `/trip/*` serves `/trip/index.html`. Serve `/.well-known/apple-app-site-association` as `application/json` with no redirect.
+Publish the contents of `web/` at `https://asraysplit.asraygopa.com`. Configure clean routes so `/join/*` serves `/join/index.html` and `/trip/*` serves `/trip/index.html`. Serve `/.well-known/apple-app-site-association` as `application/json` with no redirect.
 
 Before publishing:
 
 1. Replace `TEAMID` with the Apple Developer Team ID.
-2. Replace `id0000000000` with the real App Store ID once Apple assigns it.
+2. The App Store ID is `id6834583281` (already used in `web/`).
 3. Replace every bracketed legal/support placeholder.
 4. Confirm the support, privacy, and terms pages return HTTP 200 over HTTPS.
 

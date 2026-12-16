@@ -32,6 +32,7 @@ struct CrewHomeView: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showSettings = true } label: { Avatar(name: app.profile?.displayName ?? "?", size: 30) }
                     .accessibilityLabel(Text("Settings"))
+                    .accessibilityIdentifier("settingsButton")
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }

@@ -37,7 +37,7 @@ struct AppConfig: Sendable {
         }()
         let key = value("SupabasePublishableKey")
         let inviteHost = value("InviteHost")
-        let webBase = inviteHost.isEmpty || inviteHost.hasPrefix("$(") ? "asraysplit.app" : inviteHost
+        let webBase = inviteHost.isEmpty || inviteHost.hasPrefix("$(") ? "asraysplit.asraygopa.com" : inviteHost
         var config = AppConfig(
             environment: Environment(rawValue: value("AppEnvironment")) ?? .debug,
             supabaseURL: url,
