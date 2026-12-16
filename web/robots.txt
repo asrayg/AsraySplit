@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /join/
+Disallow: /trip/
+
+Sitemap: https://asraysplit.asraygopa.com/sitemap.xml
