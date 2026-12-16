@@ -10,6 +10,14 @@ enum AuthState: Equatable, Sendable {
     case signedIn(UserID, email: String?)
 
     var userID: UserID? { if case .signedIn(let id, _) = self { id } else { nil } }
+    var email: String? { if case .signedIn(_, let email) = self { email } else { nil } }
+}
+
+enum SignUpOutcome: Equatable, Sendable {
+    /// The account exists and is signed in.
+    case signedIn
+    /// The project requires email confirmation; the user must tap the link we emailed.
+    case confirmEmail
 }
 
 protocol AuthService: AnyObject, Sendable {
@@ -17,6 +25,11 @@ protocol AuthService: AnyObject, Sendable {
     func stateChanges() -> AsyncStream<AuthState>
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws
     func sendMagicLink(to email: String) async throws
+    func signUp(email: String, password: String) async throws -> SignUpOutcome
+    func signIn(email: String, password: String) async throws
+    /// Emails a link that signs the user in and then asks for a new password.
+    func sendPasswordReset(to email: String) async throws
+    func updatePassword(_ newPassword: String) async throws
     /// Passwordless, email-less account for the fixed trip crew (TestFlight build).
     func signInAnonymously() async throws
     /// Completes a magic-link sign-in. Returns false when the URL is not an auth callback.
