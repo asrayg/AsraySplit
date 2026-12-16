@@ -14,10 +14,25 @@ final class PublicReleaseTests: XCTestCase {
         XCTAssertEqual(app.phase, .ready)
 
         let trip = UUID(), expense = UUID()
+        // The public app opens the trip's tabs (Money tab) and pushes the target on the Money stack.
+        app.tab = .chat
         app.open(.expense(trip, expense))
-        XCTAssertEqual(app.path, BuildFlavor.isCrew ? [.expense(trip, expense)] : [.trip(trip), .expense(trip, expense)])
+        XCTAssertEqual(app.path, [.expense(trip, expense)])
+        XCTAssertEqual(app.tab, .money)
+        XCTAssertEqual(app.openTripID, BuildFlavor.isCrew ? nil : trip)
         app.open(.balances(trip))
-        XCTAssertEqual(app.path, BuildFlavor.isCrew ? [.balances(trip)] : [.trip(trip), .balances(trip)])
+        XCTAssertEqual(app.path, [.balances(trip)])
+
+        // Pushing a trip from the trip list opens its tabs instead of a page on the list's stack.
+        if !BuildFlavor.isCrew {
+            let other = UUID()
+            app.closeTrip()
+            XCTAssertNil(app.openTripID)
+            app.tripListPath = [.trip(other)]
+            XCTAssertEqual(app.openTripID, other)
+            XCTAssertEqual(app.path, [])
+            XCTAssertEqual(app.tripListPath, [], "the list's stack stays empty while a trip is open")
+        }
         app.open(.join(secret: "ABCDEFGH"))
         XCTAssertEqual(app.sheet, BuildFlavor.isCrew ? nil : .join(secret: "ABCDEFGH"))
     }

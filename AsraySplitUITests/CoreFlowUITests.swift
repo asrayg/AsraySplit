@@ -67,10 +67,14 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertTrue(trip.waitForExistence(timeout: 15))
         trip.tap()
         XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
-        let chat = app.buttons["chatLink"]
-        for _ in 0..<4 where !chat.isHittable { app.swipeUp() }
-        XCTAssertTrue(chat.exists && app.buttons["photosLink"].exists && app.buttons["mapLink"].exists)
-        XCTAssertFalse(app.staticTexts["Itinerary"].exists, "the crew guide must not appear in the public app")
+        let tabs = app.tabBars.firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        for name in ["Money", "Chat", "Photos", "Plan", "Map"] { XCTAssertTrue(tabs.buttons[name].exists, "\(name) tab") }
+        tabs.buttons["Chat"].tap()
+        XCTAssertTrue(app.buttons["backToTrips"].waitForExistence(timeout: 5))
+        app.buttons["backToTrips"].tap()
+        XCTAssertTrue(trip.waitForExistence(timeout: 5), "back on the trip list")
+        XCTAssertFalse(app.tabBars.firstMatch.exists, "the trip list has no tab bar")
     }
 
     func testSettingsOffersExportSignOutAndAccountDeletion() throws {

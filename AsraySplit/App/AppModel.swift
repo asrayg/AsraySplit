@@ -60,6 +60,8 @@ final class AppModel {
     private(set) var authState: AuthState = .unknown
     var path: [Route] = []
     var tab: AppTab = .money
+    /// App Store build: the trip whose tabs are showing; nil shows the trip list.
+    var openTripID: TripID?
     var sheet: SheetRoute?
     var toast: Toast?
     var presentedError: AppError?
@@ -255,22 +257,39 @@ final class AppModel {
 
     func open(_ link: DeepLink) {
         guard phase == .ready else { pendingLink = link; return }
-        // The crew build's root screen is its one trip; the public build's root is the trip list.
-        let root: (TripID) -> [Route] = { BuildFlavor.isCrew ? [] : [.trip($0)] }
         switch link {
         case .join(let secret):
             if !BuildFlavor.isCrew { sheet = .join(secret: secret) }
         case .trip(let trip):
-            tab = .money
-            path = root(trip)
+            openTrip(trip)
         case .expense(let trip, let expense):
-            tab = .money
-            path = root(trip) + [.expense(trip, expense)]
+            openTrip(trip, path: [.expense(trip, expense)])
         case .balances(let trip):
-            tab = .money
-            path = root(trip) + [.balances(trip)]
+            openTrip(trip, path: [.balances(trip)])
         case .authCallback(let url):
             handle(url: url)
+        }
+    }
+
+    /// Shows a trip's tabs (the crew build's tabs are always its one trip) on the Money tab, with `path` pushed.
+    func openTrip(_ trip: TripID, path: [Route] = [], tab: AppTab = .money) {
+        if !BuildFlavor.isCrew { openTripID = trip }
+        self.tab = tab
+        self.path = path
+    }
+
+    /// Back to the trip list.
+    func closeTrip() {
+        openTripID = nil
+        path = []
+        tab = .money
+    }
+
+    /// Navigation from the trip list: pushing a trip opens its tabs instead of a page on the list's stack.
+    var tripListPath: [Route] {
+        get { openTripID == nil ? path : [] }
+        set {
+            if case .trip(let trip)? = newValue.first { openTrip(trip, path: Array(newValue.dropFirst())) } else { path = newValue }
         }
     }
 
@@ -319,6 +338,7 @@ final class AppModel {
         do { try await env.backend.auth.signOut() } catch { Log.auth.error("Sign out failed; clearing local session anyway") }
         await env.store.wipeLocalData()
         isDemo = false
+        openTripID = nil
         path = []
         await apply(.signedOut)
     }
@@ -329,6 +349,7 @@ final class AppModel {
         env.notifications.cancelAllLocal()
         await env.store.wipeLocalData()
         isDemo = false
+        openTripID = nil
         path = []
         await apply(.signedOut)
     }

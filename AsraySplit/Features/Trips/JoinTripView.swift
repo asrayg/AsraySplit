@@ -127,6 +127,6 @@ struct JoinTripView: View {
 
     private func open(_ tripID: TripID) {
         dismiss()
-        app.path = [.trip(tripID)]
+        app.openTrip(tripID)
     }
 }

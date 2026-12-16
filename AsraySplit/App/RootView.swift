@@ -97,17 +97,86 @@ struct MainView: View {
     }
 }
 
-/// App Store build: a list of the person's trips; each trip links to its money, chat, photos and map.
+/// App Store build: the person's trips; opening one shows its tabs (Money, Chat, Photos, Plan, Map).
 @MainActor
 struct PublicMainView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         @Bindable var app = app
-        NavigationStack(path: $app.path) {
-            TripsHomeView().withRoutes()
+        ZStack {
+            if let trip = app.openTripID {
+                TripTabsView(tripID: trip)
+                    .id(trip)
+                    .transition(.move(edge: .trailing))
+            } else {
+                NavigationStack(path: $app.tripListPath) {
+                    TripsHomeView().withRoutes()
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: app.openTripID)
+    }
+}
+
+/// One trip's sections as tabs, each with a button back to the trip list.
+@MainActor
+struct TripTabsView: View {
+    @Environment(AppModel.self) private var app
+    let tripID: TripID
+
+    var body: some View {
+        @Bindable var app = app
+        TabView(selection: $app.tab) {
+            NavigationStack(path: $app.path) {
+                TripDetailView(tripID: tripID).backToTrips().withRoutes()
+            }
+            .tabItem { Label("Money", systemImage: "dollarsign.circle.fill") }
+            .tag(AppTab.money)
+
+            NavigationStack { ChatView(tripID: tripID).backToTrips().withRoutes() }
+                .tabItem { Label("Chat", systemImage: "bubble.left.and.bubble.right.fill") }
+                .badge(app.env.chat.unreadCount(for: tripID))
+                .tag(AppTab.chat)
+
+            NavigationStack { TripPhotosView(tripID: tripID).backToTrips().withRoutes() }
+                .tabItem { Label("Photos", systemImage: "photo.on.rectangle.angled") }
+                .tag(AppTab.photos)
+
+            NavigationStack { ItineraryView(tripID: tripID).backToTrips().withRoutes() }
+                .tabItem { Label("Plan", systemImage: "calendar") }
+                .tag(AppTab.plan)
+
+            NavigationStack { TripMapView(tripID: tripID).backToTrips().withRoutes() }
+                .tabItem { Label("Map", systemImage: "map.fill") }
+                .tag(AppTab.map)
         }
     }
+}
+
+private struct BackToTrips: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { app.closeTrip() } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.backward").fontWeight(.semibold)
+                        Text("Trips")
+                    }
+                }
+                .accessibilityLabel("Trips")
+                .accessibilityIdentifier("backToTrips")
+            }
+        }
+    }
+}
+
+extension View {
+    /// The leading "‹ Trips" button on each root screen of a trip's tabs.
+    func backToTrips() -> some View { modifier(BackToTrips()) }
 }
 
 /// Crew build: one built-in trip, so its sections are tabs.
