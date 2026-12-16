@@ -159,6 +159,7 @@ extension View {
             case .chat(let id): ChatView(tripID: id)
             case .photos(let id): TripPhotosView(tripID: id)
             case .map(let id): TripMapView(tripID: id)
+            case .itinerary(let id): ItineraryView(tripID: id)
             }
         }
     }

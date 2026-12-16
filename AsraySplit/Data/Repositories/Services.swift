@@ -202,6 +202,13 @@ protocol ChatService: Sendable {
     func messageChanges(tripID: TripID) -> AsyncStream<Void>
 }
 
+protocol ItineraryService: Sendable {
+    /// Revision 0 when the trip has no itinerary yet. Members only.
+    func fetchItinerary(tripID: TripID) async throws -> TripItinerary
+    /// Replaces the whole itinerary (owners/admins). Fails with `revision_conflict` if it changed.
+    func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary
+}
+
 protocol PhotoService: Sendable {
     func listPhotos(tripID: TripID) async throws -> [TripPhoto]
     /// Uploads the JPEG (idempotent if already present) and registers it.
@@ -237,6 +244,7 @@ struct Backend: Sendable {
     var chat: any ChatService
     var photos: any PhotoService
     var locations: any LocationService
+    var itinerary: any ItineraryService
 
     enum Kind: Equatable, Sendable { case supabase, demo }
 }
