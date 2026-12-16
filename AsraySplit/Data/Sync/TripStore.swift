@@ -191,6 +191,15 @@ final class TripStore {
         try await apply(try await backend.trips.updateTrip(draft, expectedRevision: expectedRevision))
     }
 
+    /// Owner/admin only: sets the trip's photo icon (already square-cropped JPEG) or clears it.
+    @discardableResult
+    func setTripIcon(_ tripID: TripID, jpeg: Data?) async throws -> Trip {
+        let trip = try await backend.trips.setTripIcon(tripID: tripID, jpeg: jpeg)
+        if let jpeg, let path = trip.iconPath { TripIconCache.shared.store(jpeg, for: path) }
+        try await apply(trip)
+        return trip
+    }
+
     func setArchived(_ trip: Trip, archived: Bool) async throws {
         try await apply(try await backend.trips.setArchived(trip.id, archived: archived))
     }

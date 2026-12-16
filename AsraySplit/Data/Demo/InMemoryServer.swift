@@ -17,6 +17,7 @@ actor InMemoryServer {
     private var invites: [String: InviteRecord] = [:]
     private(set) var receipts: [UUID: Receipt] = [:]
     private var receiptData: [UUID: Data] = [:]
+    private(set) var tripIcons: [String: Data] = [:]
     private var itineraries: [TripID: TripItinerary] = [:]
     private var preferences: [UserID: NotificationPreferences] = [:]
     private var devices: [String: UserID] = [:]
@@ -156,6 +157,34 @@ actor InMemoryServer {
         trips[trip.id] = trip
         log(trip.id, "trip_updated", actor: user, entity: trip.id)
         return view(trip, for: user)
+    }
+
+    /// Mirrors `public.set_trip_icon`: owners/admins only, bumps the revision, drops the replaced photo.
+    func setTripIcon(_ tripID: TripID, jpeg: Data?, by user: UserID) throws -> Trip {
+        try gate()
+        try require(user, tripID, .admin)
+        guard var trip = trips[tripID] else { throw AppError.notFound }
+        var newPath: String?
+        if let jpeg {
+            let path = "\(tripID.sortKey)/\(UUID().sortKey).jpg"
+            tripIcons[path] = jpeg
+            newPath = path
+        }
+        guard newPath != trip.iconPath else { return view(trip, for: user) }
+        if let old = trip.iconPath { tripIcons[old] = nil }
+        trip.iconPath = newPath
+        trip.revision += 1; trip.updatedAt = clock()
+        trips[tripID] = trip
+        log(tripID, "trip_updated", actor: user, entity: tripID, data: ["icon": .bool(newPath != nil)])
+        return view(trip, for: user)
+    }
+
+    func tripIcon(_ path: String, for user: UserID) throws -> Data {
+        try gate()
+        guard let tripID = UUID(uuidString: String(path.prefix(36))) else { throw AppError.notFound }
+        try require(user, tripID)
+        guard let data = tripIcons[path] else { throw AppError.notFound }
+        return data
     }
 
     func setArchived(_ tripID: TripID, _ archived: Bool, by user: UserID) throws -> Trip {

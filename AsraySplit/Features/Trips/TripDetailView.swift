@@ -207,7 +207,7 @@ private struct TripHeader: View {
         let net = balances.net(for: me)
         VStack(alignment: .leading, spacing: 14) {
             AdaptiveStack(spacing: 12) {
-                Text(trip.emoji).font(.largeTitle).accessibilityHidden(true)
+                TripIconView(trip: trip, size: 56)
                 VStack(alignment: .leading) {
                     Text(trip.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     if let start = trip.startDate, let end = trip.endDate {

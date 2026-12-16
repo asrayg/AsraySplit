@@ -258,6 +258,25 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
         try await rpc("transfer_ownership", ["p_trip_id": Self.json(tripID), "p_new_owner_id": Self.json(userID)])
     }
 
+    static let iconBucket = "trip-icons"
+
+    func setTripIcon(tripID: TripID, jpeg: Data?) async throws -> Trip {
+        var path: JSONValue = .null
+        if let jpeg {
+            let objectPath = "\(tripID.sortKey)/\(UUID().sortKey).jpg"
+            do {
+                try await client.storage.from(Self.iconBucket)
+                    .upload(objectPath, data: jpeg, options: FileOptions(cacheControl: "604800", contentType: "image/jpeg", upsert: false))
+            } catch { throw Self.map(error) }
+            path = .string(objectPath)
+        }
+        return try await rpc("set_trip_icon", ["p_trip_id": Self.json(tripID), "p_icon_path": path])
+    }
+
+    func downloadTripIcon(path: String) async throws -> Data {
+        do { return try await client.storage.from(Self.iconBucket).download(path: path) } catch { throw Self.map(error) }
+    }
+
     func leaveTrip(_ tripID: TripID, acknowledgeUnsettled: Bool) async throws {
         try await rpcVoid("leave_trip", ["p_trip_id": Self.json(tripID), "p_acknowledge_unsettled": .bool(acknowledgeUnsettled)])
     }
