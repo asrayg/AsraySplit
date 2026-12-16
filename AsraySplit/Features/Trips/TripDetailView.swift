@@ -93,6 +93,10 @@ struct TripDetailView: View {
             }
 
             // The crew build shows these as tabs; the public build reaches them from each trip.
+            Section {
+                NavigationLink(value: Route.itinerary(trip.id)) { Label("Itinerary", systemImage: "calendar") }
+                    .accessibilityIdentifier("itineraryLink")
+            }
             if !BuildFlavor.isCrew {
                 Section {
                     NavigationLink(value: Route.chat(trip.id)) {

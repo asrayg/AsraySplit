@@ -13,6 +13,7 @@ enum Route: Hashable {
     case chat(TripID)
     case photos(TripID)
     case map(TripID)
+    case itinerary(TripID)
 }
 
 enum AppTab: String, Hashable { case money, chat, photos, plan, map }
