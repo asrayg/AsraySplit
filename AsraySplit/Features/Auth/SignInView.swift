@@ -5,29 +5,17 @@ import SwiftUI
 @MainActor
 struct SignInView: View {
     @Environment(AppModel.self) private var app
-    @State private var email = ""
-    @State private var sentTo: String?
-    @State private var isWorking = false
     @State private var nonce = ""
-    @State private var showEmail = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                Spacer(minLength: 40)
-                AppMark(size: 88)
-                VStack(spacing: 10) {
-                    Text("Asray Split").font(.largeTitle.bold())
-                    Text("Split trip costs fairly, keep every receipt, and settle up with the fewest payments.")
-                        .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Spacer(minLength: 60)
+                VStack(spacing: 14) {
+                    AppMark(size: 72)
+                    Text("Asray Split").font(.title.bold())
                 }
-                VStack(alignment: .leading, spacing: 14) {
-                    feature("receipt", "Scan receipts and assign items to people")
-                    feature("wifi.slash", "Add expenses offline — they sync when you’re back")
-                    feature("arrow.left.arrow.right", "See who owes whom, simplified")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
+                .padding(.bottom, 12)
                 VStack(spacing: 12) {
                     if app.env.backend.kind == .supabase {
                         SignInWithAppleButton(.continue) { request in
@@ -41,23 +29,8 @@ struct SignInView: View {
                         .frame(height: 50)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                        if let sentTo {
-                            Label("Check \(sentTo) for a sign-in link.", systemImage: "envelope.badge")
-                                .font(.subheadline).foregroundStyle(Color.brand)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else if showEmail {
-                            TextField("Email address", text: $email)
-                                .textContentType(.emailAddress).keyboardType(.emailAddress)
-                                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                                .padding(14).background(Color.surface, in: RoundedRectangle(cornerRadius: 14))
-                            Button { Task { await sendLink() } } label: {
-                                if isWorking { ProgressView() } else { Text("Email me a sign-in link") }
-                            }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .disabled(!email.contains("@") || isWorking)
-                        } else {
-                            Button("Continue with email") { showEmail = true }.buttonStyle(SecondaryButtonStyle())
-                        }
+                        Text("or").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 2)
+                        EmailPasswordForm()
                     }
                     if app.env.demoBackend != nil {
                         Button {
@@ -78,22 +51,6 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color.canvas.ignoresSafeArea())
-    }
-
-    private func feature(_ icon: String, _ text: LocalizedStringKey) -> some View {
-        Label { Text(text).font(.subheadline) } icon: { Image(systemName: icon).foregroundStyle(Color.brand).frame(width: 28) }
-    }
-
-    private func sendLink() async {
-        isWorking = true
-        defer { isWorking = false }
-        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            try await app.env.backend.auth.sendMagicLink(to: address)
-            sentTo = address
-        } catch {
-            app.report(error)
-        }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {
