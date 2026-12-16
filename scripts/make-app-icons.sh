@@ -13,4 +13,5 @@ render classic AppIcon-Classic AppIcon-Classic-1024.png Classic
 render sunset AppIcon-Sunset AppIcon-Sunset-1024.png Sunset
 render ocean AppIcon-Ocean AppIcon-Ocean-1024.png Ocean
 render midnight AppIcon-Midnight AppIcon-Midnight-1024.png Midnight
+python3 scripts/make-launch-icon.py
 echo "Icons regenerated."
