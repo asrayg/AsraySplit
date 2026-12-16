@@ -10,20 +10,12 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                Spacer(minLength: 40)
-                AppMark(size: 88)
-                VStack(spacing: 10) {
-                    Text("Asray Split").font(.largeTitle.bold())
-                    Text("Split trip costs fairly, keep every receipt, and settle up with the fewest payments.")
-                        .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Spacer(minLength: 60)
+                VStack(spacing: 14) {
+                    AppMark(size: 72)
+                    Text("Asray Split").font(.title.bold())
                 }
-                VStack(alignment: .leading, spacing: 14) {
-                    feature("doc.text.viewfinder", "Scan receipts and assign items to people")
-                    feature("wifi.slash", "Add expenses offline — they sync when you’re back")
-                    feature("arrow.left.arrow.right", "See who owes whom, simplified")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
+                .padding(.bottom, 12)
                 VStack(spacing: 12) {
                     if app.env.backend.kind == .supabase {
                         SignInWithAppleButton(.continue) { request in
@@ -37,12 +29,7 @@ struct SignInView: View {
                         .frame(height: 50)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                        HStack {
-                            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
-                            Text("or").font(.footnote).foregroundStyle(.secondary)
-                            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
-                        }
-                        .padding(.vertical, 4)
+                        Text("or").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 2)
                         EmailPasswordForm()
                     }
                     if app.env.demoBackend != nil {
@@ -64,10 +51,6 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color.canvas.ignoresSafeArea())
-    }
-
-    private func feature(_ icon: String, _ text: LocalizedStringKey) -> some View {
-        Label { Text(text).font(.subheadline) } icon: { Image(systemName: icon).foregroundStyle(Color.brand).frame(width: 28) }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {

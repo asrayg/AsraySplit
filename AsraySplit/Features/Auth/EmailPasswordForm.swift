@@ -11,7 +11,7 @@ struct EmailPasswordForm: View {
     }
 
     enum Notice: Equatable {
-        case confirmEmail(String), resetSent(String), linkSent(String)
+        case confirmEmail(String), resetSent(String)
     }
 
     @Environment(AppModel.self) private var app
@@ -58,10 +58,10 @@ struct EmailPasswordForm: View {
                 .fieldStyle()
                 .accessibilityIdentifier("passwordField")
 
-            if mode == .signUp {
-                Text(PasswordRules.problem(password) ?? String(localized: "Looks good."))
+            if mode == .signUp, !password.isEmpty, let problem = PasswordRules.problem(password) {
+                Text(problem)
                     .font(.footnote)
-                    .foregroundStyle(password.isEmpty || PasswordRules.problem(password) == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -75,13 +75,9 @@ struct EmailPasswordForm: View {
             if let notice { NoticeLabel(notice: notice) }
 
             if mode == .signIn {
-                HStack {
-                    Button("Forgot password?") { Task { await resetPassword() } }
-                    Spacer()
-                    Button("Email me a link") { Task { await sendLink() } }
-                }
-                .font(.footnote)
-                .disabled(isWorking)
+                Button("Forgot password?") { Task { await resetPassword() } }
+                    .font(.footnote)
+                    .disabled(isWorking)
             }
         }
     }
@@ -118,20 +114,6 @@ struct EmailPasswordForm: View {
             notice = .resetSent(trimmedEmail)
         } catch { app.report(error) }
     }
-
-    private func sendLink() async {
-        guard emailLooksValid else {
-            app.presentedError = .validation(code: "invalid_email", message: nil)
-            focus = .email
-            return
-        }
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            try await app.env.backend.auth.sendMagicLink(to: trimmedEmail)
-            notice = .linkSent(trimmedEmail)
-        } catch { app.report(error) }
-    }
 }
 
 private struct NoticeLabel: View {
@@ -140,9 +122,8 @@ private struct NoticeLabel: View {
     var body: some View {
         Label {
             switch notice {
-            case .confirmEmail(let email): Text("Almost done! Tap the confirmation link we sent to \(email), then sign in.")
-            case .resetSent(let email): Text("Check \(email) for a link to choose a new password.")
-            case .linkSent(let email): Text("Check \(email) for a sign-in link.")
+            case .confirmEmail(let email): Text("Confirm your email: we sent a link to \(email).")
+            case .resetSent(let email): Text("We sent a reset link to \(email).")
             }
         } icon: { Image(systemName: "envelope.badge") }
         .font(.subheadline)
@@ -172,7 +153,7 @@ struct NewPasswordView: View {
                         .textContentType(.newPassword)
                         .accessibilityIdentifier("newPasswordField")
                 } footer: {
-                    Text(PasswordRules.problem(password) ?? String(localized: "Looks good."))
+                    if !password.isEmpty, let problem = PasswordRules.problem(password) { Text(problem) }
                 }
             }
             .screenBackground()
