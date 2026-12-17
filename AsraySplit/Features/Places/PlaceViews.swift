@@ -2,6 +2,7 @@ import MapKit
 import SwiftUI
 
 /// Search field plus category chips shown at the top of the Map tab.
+@MainActor
 struct PlaceSearchBar: View {
     @Bindable var model: PlaceSearchModel
     @FocusState private var focused: Bool
@@ -54,6 +55,7 @@ struct PlaceSearchBar: View {
 }
 
 /// Horizontal cards for the results, nearest first, plus "List".
+@MainActor
 struct PlaceResultsStrip: View {
     let model: PlaceSearchModel
     var onSelect: (PlaceResult) -> Void
@@ -98,6 +100,7 @@ struct PlaceResultsStrip: View {
     }
 }
 
+@MainActor
 struct PlaceCard: View {
     let place: PlaceResult
     let distance: CLLocationDistance?
@@ -124,6 +127,7 @@ struct PlaceCard: View {
     }
 }
 
+@MainActor
 struct PlaceIcon: View {
     let category: PlaceCategory?
     var size: CGFloat = 34
@@ -153,6 +157,7 @@ struct PlaceIcon: View {
 }
 
 /// All results as a list (pull-up sheet).
+@MainActor
 struct PlaceListSheet: View {
     let model: PlaceSearchModel
     var onSelect: (PlaceResult) -> Void
@@ -409,6 +414,7 @@ struct PlaceDetailSheet: View {
 #if compiler(>=6.0)
 /// Apple's own place card: hours, ratings, photos and more (iOS 18+).
 @available(iOS 18.0, *)
+@MainActor
 private struct ApplePlaceCardButton: View {
     let item: MKMapItem
     @State private var showing: MKMapItem?
