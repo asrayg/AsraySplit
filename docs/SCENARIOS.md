@@ -38,7 +38,7 @@ keep theirs, retry, discard). Then:
 | Long messages were silently cut at 2,000 characters, and emoji-heavy text under that limit was rejected because the server counts Unicode scalars, not characters. | Long messages go out whole as several messages split by the server's count | e60064a |
 | Deleting a message that still showed the clock (its reply was lost but the server had it) removed it only on that phone; everyone else kept seeing it. | Deleting an unsent message also asks the server to delete it | e60064a |
 | When the server refused an edit or delete (sender had been removed), the phone kept its own version forever, even after rejoining. | The next server copy replaces a refused change | e60064a |
-| Someone removed from a trip while they had offline changes lost those changes with the trip and were never told. | The app keeps a list of what couldn't be saved, says so (“You’re no longer on <trip>. N changes you made offline couldn’t be saved.”) and offers Copy details | this branch |
+| Someone removed from a trip while they had offline changes lost those changes with the trip and were never told. | The app keeps a list of what couldn't be saved, says so (“You’re no longer on <trip>. N changes you made offline couldn’t be saved.”) and offers Copy details | 41bc5f9 |
 | Saving the plan by hand after someone else saved failed with a conflict every time until the screen was closed. | Manual plan editor reloads the revision on conflict and keeps the edits | 41d8494 |
 
 ## Adding expenses
@@ -537,7 +537,7 @@ keep theirs, retry, discard). Then:
 | 460 | leave the trip with unsent chat | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in e60064a |
 | 461 | leave the trip with photos uploading | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in e60064a |
 | 462 | get removed by the organizer online | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
-| 463 | get removed by the organizer with queued expenses offline | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in this branch |
+| 463 | get removed by the organizer with queued expenses offline | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in 41bc5f9 |
 | 464 | get removed by the organizer with unsent chat | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in e60064a |
 | 465 | get removed by the organizer with photos uploading | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | found bug → fixed in e60064a |
 | 466 | leave and rejoin online | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
@@ -556,12 +556,12 @@ keep theirs, retry, discard). Then:
 | 479 | renamed themselves with queued expenses offline | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
 | 480 | renamed themselves with unsent chat | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
 | 481 | renamed themselves with photos uploading | 2–3 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
-| 482 | removed while offline holding one new expense; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
-| 483 | removed while offline holding several new expenses; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
-| 484 | removed while offline holding an edit; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
-| 485 | removed while offline holding a delete; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
-| 486 | removed while offline holding a settle-up; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
-| 487 | removed while offline holding an expense saved after removal; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in this branch |
+| 482 | removed while offline holding one new expense; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
+| 483 | removed while offline holding several new expenses; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
+| 484 | removed while offline holding an edit; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
+| 485 | removed while offline holding a delete; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
+| 486 | removed while offline holding a settle-up; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
+| 487 | removed while offline holding an expense saved after removal; reconnect → told what couldn't be saved, can copy details | 2–3 | `TwoPhoneRegressionTests` | found bug → fixed in 41bc5f9 |
 | 488 | leave the trip yourself with queued changes → no surprise notice | 2 | `TwoPhoneRegressionTests` | covered |
 | 489 | split with a guest who hasn't joined (one guest) | 2 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
 | 490 | guest later joins and claims their spot (one guest) | 2 | `TwoPhoneSimulationTests.testRandomTripsConverge` | covered |
