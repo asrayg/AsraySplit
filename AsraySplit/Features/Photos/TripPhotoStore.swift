@@ -324,6 +324,12 @@ final class TripPhotoStore {
                 photos[id] = stored
                 pendingUpload.remove(id)
                 saveIndex()
+            } catch let error as AppError where ChatStore.isPermanent(error) {
+                // The server will never accept it (e.g. removed from the trip): stop retrying; the photo stays on this phone.
+                pendingUpload.remove(id)
+                pendingFullUpload.remove(id)
+                saveIndex()
+                Log.app.notice("Photo upload dropped: \(error.title, privacy: .public)")
             } catch {
                 Log.app.notice("Photo upload deferred: \(error.asAppError.title, privacy: .public)")
             }

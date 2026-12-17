@@ -49,6 +49,24 @@ enum OutboxCoalescer {
         merged.errorMessage = nil
         merged.nextAttemptAt = new.nextAttemptAt
 
+        // Once an operation has been sent, the server may already have committed it even if the reply never
+        // arrived. Rewriting or cancelling it would make the retry disagree with what the server holds (a create
+        // retried with a different body is rejected as a reused idempotency key, and a cancelled create leaves
+        // the expense on the server). Queue the new change behind it instead.
+        // Saving the same new expense twice (a double tap, or Save after Save) is one create.
+        if existing.kind == .createExpense, new.kind == .createExpense {
+            if existing.payload == new.payload { return .replace(existingID: existing.id, with: existing) }
+            if existing.attempts > 0 {
+                var update = new
+                update.kind = .updateExpense
+                update.expectedRevision = 1
+                return .append(update)
+            }
+            merged.payload = new.payload
+            return .replace(existingID: existing.id, with: merged)
+        }
+        if existing.attempts > 0 { return .append(new) }
+
         switch (existing.kind, new.kind) {
         case (.createExpense, .updateExpense):
             merged.payload = new.payload
@@ -59,8 +77,11 @@ enum OutboxCoalescer {
             merged.payload = new.payload
             return .replace(existingID: existing.id, with: merged)
         case (.updateExpense, .deleteExpense):
+            // Keep the edit with the delete so an undo (restore) brings the edit back instead of dropping it.
             merged.kind = .deleteExpense
-            merged.payload = nil
+            return .replace(existingID: existing.id, with: merged)
+        case (.deleteExpense, .restoreExpense) where existing.payload != nil:
+            merged.kind = .updateExpense
             return .replace(existingID: existing.id, with: merged)
         case (.deleteExpense, .restoreExpense), (.restoreExpense, .deleteExpense):
             return .cancel(existingID: existing.id)

@@ -127,9 +127,43 @@ final class OutboxCoalescerTests: XCTestCase {
         guard case .replace(_, let deleted) = OutboxCoalescer.merge(existing: update, new: op(.deleteExpense, entity: entity, revision: 5)) else { return XCTFail() }
         XCTAssertEqual(deleted.kind, .deleteExpense)
         XCTAssertEqual(deleted.expectedRevision, 4)
+        XCTAssertEqual(deleted.payload, Data("a".utf8), "the edit rides along so undoing the delete keeps it")
+        guard case .replace(_, let undone) = OutboxCoalescer.merge(existing: deleted, new: op(.restoreExpense, entity: entity, revision: 6)) else { return XCTFail() }
+        XCTAssertEqual(undone.kind, .updateExpense, "edit → delete → undo sends the edit, not nothing")
+        XCTAssertEqual(undone.payload, Data("a".utf8))
+        XCTAssertEqual(undone.expectedRevision, 4)
 
         let new = op(.createExpense, entity: UUID())
         XCTAssertEqual(OutboxCoalescer.merge(existing: nil, new: new), .append(new))
+    }
+
+    /// The server may have committed a sent operation whose reply was lost, so later changes queue behind it.
+    func testSentOperationsAreNeverRewritten() {
+        let entity = UUID()
+        var create = op(.createExpense, entity: entity, payload: "v1")
+        create.attempts = 1
+        let update = op(.updateExpense, entity: entity, payload: "v2", revision: 1)
+        XCTAssertEqual(OutboxCoalescer.merge(existing: create, new: update), .append(update))
+        let delete = op(.deleteExpense, entity: entity, revision: 1)
+        XCTAssertEqual(OutboxCoalescer.merge(existing: create, new: delete), .append(delete))
+        var settle = op(.recordSettlement, entity: entity, payload: "s")
+        settle.attempts = 2
+        let undo = op(.deleteSettlement, entity: entity, revision: 1)
+        XCTAssertEqual(OutboxCoalescer.merge(existing: settle, new: undo), .append(undo))
+    }
+
+    /// Double-tapping Save queues one create; a changed second save becomes an edit if the first was already sent.
+    func testRepeatedCreateIsOneCreate() {
+        let entity = UUID()
+        let create = op(.createExpense, entity: entity, payload: "v1")
+        XCTAssertEqual(OutboxCoalescer.merge(existing: create, new: op(.createExpense, entity: entity, payload: "v1")), .replace(existingID: create.id, with: create))
+        guard case .replace(_, let merged) = OutboxCoalescer.merge(existing: create, new: op(.createExpense, entity: entity, payload: "v2")) else { return XCTFail() }
+        XCTAssertEqual(merged.payload, Data("v2".utf8))
+        var sent = create
+        sent.attempts = 1
+        guard case .append(let update) = OutboxCoalescer.merge(existing: sent, new: op(.createExpense, entity: entity, payload: "v2")) else { return XCTFail() }
+        XCTAssertEqual(update.kind, .updateExpense)
+        XCTAssertEqual(update.expectedRevision, 1)
     }
 
     func testBackoffGrowsAndCaps() {
