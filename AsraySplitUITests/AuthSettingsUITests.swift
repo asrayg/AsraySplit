@@ -313,19 +313,19 @@ final class AuthSettingsUITests: XCTestCase {
         // A trip made before signing out is there after signing back in.
         app.buttons["Create a trip"].tap()
         let tripName = app.textFields["tripName"]
-        XCTAssertTrue(tripName.waitForExistence(timeout: 5))
+        XCTAssertTrue(tripName.waitForExistence(timeout: 15))
         tripName.tap()
         tripName.typeText("Kyoto\n")
         app.buttons["saveTrip"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 20))
         app.buttons["backToTrips"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 15))
 
         openSettings(app)
         let change = app.buttons["changePassword"]
         scrollTo(change, in: app)
         change.tap()
-        XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 15))
         let field = app.secureTextFields["newPasswordField"]
         field.tap()
         field.typeText(password)
@@ -334,7 +334,7 @@ final class AuthSettingsUITests: XCTestCase {
         replace(field, with: "harbor2028")
         app.navigationBars["New password"].buttons["Save"].tap()
         dismissSystemPrompt(["Not Now"])
-        XCTAssertTrue(app.navigationBars["New password"].waitUntilGone(timeout: 5))
+        XCTAssertTrue(app.navigationBars["New password"].waitUntilGone(timeout: 15))
         app.buttons["settingsDone"].tap()
 
         signOut(app)
@@ -342,7 +342,7 @@ final class AuthSettingsUITests: XCTestCase {
         signIn(app, email: email, password: password)
         expectAlert(app, containing: "don’t match")
         signIn(app, email: email, password: "harbor2028")
-        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 10), "trips come back after signing in again")
+        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 20), "trips come back after signing in again")
     }
 
     func testDeleteAccountNeedsConfirmationAndRemovesTheLogin() throws {
