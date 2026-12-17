@@ -169,6 +169,7 @@ struct PhotoEditorView: View {
                     }
                     .padding(.horizontal, 12)
                 }
+                .accessibilityIdentifier("lookStrip")
                 .onAppear { reader.scrollTo(model.edit.look.key, anchor: .center) }
             }
             .frame(height: 104)
