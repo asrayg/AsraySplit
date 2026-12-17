@@ -26,7 +26,8 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(trip.waitForExistence(timeout: 15))
             capture("01-trips\(suffix)")
             trip.tap()
-            XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
+            // At the largest text sizes the action row is below the fold, and List doesn't create off-screen rows.
+            XCTAssertTrue(app.navigationBars["Lisbon Escape"].waitForExistence(timeout: 10))
         }
         capture("02-trip\(suffix)")
         let balances = app.buttons["balancesLink"].firstMatch
