@@ -1,8 +1,65 @@
-<h2>Confirm your email address</h2>
-
-<p>Enter this code in AsraySplit to finish creating your account:</p>
-<p style="font-size:28px;font-weight:700;letter-spacing:6px;font-family:ui-monospace,Menlo,monospace">{{ .Token }}</p>
-
-<p>Or, on the iPhone where you signed up, tap <a href="{{ .ConfirmationURL }}">Confirm email address</a>.</p>
-
-<p>If you didn't create an account, you can ignore this email.</p>
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Confirm your email</title>
+<style>
+  @media (prefers-color-scheme: dark) {
+    .bg { background:#07110d !important; }
+    .card { background:#0f1f18 !important; }
+    .ink { color:#eaf3ef !important; }
+    .muted { color:#9db3aa !important; }
+    .codebox { background:#13291f !important; border-color:#1f4a37 !important; }
+    .code { color:#7ff0c0 !important; }
+  }
+  @media (max-width:520px) {
+    .pad { padding-left:22px !important; padding-right:22px !important; }
+    .code { font-size:34px !important; letter-spacing:6px !important; }
+  }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#eef3f1;-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">Your AsraySplit code is {{ .Token }}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background:#eef3f1">
+<tr><td align="center" style="padding:32px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px">
+    <tr><td class="card" style="background:#ffffff;border-radius:24px;overflow:hidden;box-shadow:0 12px 40px rgba(6,61,43,.12)">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr><td bgcolor="#063d2b" style="background:#063d2b;background-image:linear-gradient(135deg,#041f16 0%,#075a3e 55%,#0fa36f 100%);padding:28px 32px 30px" class="pad">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="vertical-align:middle"><img src="https://asraysplit.asraygopa.com/img/icon.png" width="40" height="40" alt="" style="display:block;border-radius:10px;border:0"></td>
+            <td style="vertical-align:middle;padding-left:12px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;letter-spacing:-.2px;color:#ffffff">AsraySplit</td>
+          </tr></table>
+          <p style="margin:28px 0 6px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#8ff0c6">Almost there</p>
+          <h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-.6px;color:#ffffff">Confirm your email</h1>
+        </td></tr>
+        <tr><td class="pad" style="padding:30px 32px 32px;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+          <p class="ink" style="margin:0 0 18px;font-size:16px;line-height:1.55;color:#0b1a14;">Enter this code in AsraySplit to finish creating your account.</p>
+          <p class="muted" style="margin:0 0 10px;font-size:13px;font-weight:600;color:#5a6d66">YOUR CODE</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td align="center" class="codebox" style="background:#f2f8f5;border:1.5px dashed #b7dccb;border-radius:16px;padding:20px 8px">
+              <span class="code" style="font-family:'SF Mono',ui-monospace,Menlo,Consolas,monospace;font-size:40px;font-weight:700;letter-spacing:10px;color:#063d2b">{{ .Token }}</span>
+            </td>
+          </tr></table>
+          <p class="muted" style="margin:10px 0 0;font-size:12px;color:#6b7f77;text-align:center">Expires in 1 hour &middot; only use the newest code</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0"><tr>
+            <td bgcolor="#0b7f57" style="border-radius:14px;background:#0b7f57">
+              <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:14px">Or confirm on this iPhone &rarr;</a>
+            </td>
+          </tr></table>
+          <p class="muted" style="margin:26px 0 0;font-size:13px;line-height:1.55;color:#6b7f77">The button only works on the iPhone where you signed up. Didn’t sign up? Ignore this email and nothing happens.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td align="center" style="padding:22px 24px 0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#6b7f77" class="muted">
+      You’re getting this because someone signed up for AsraySplit with this address.<br>
+      <strong style="color:#0b7f57">AsraySplit</strong> &middot; Split the trip, not the friendship.
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>
