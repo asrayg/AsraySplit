@@ -62,8 +62,10 @@ struct ExpensePayload: Codable, Equatable, Sendable {
         }
         if currency != baseCurrency, (exchangeRate ?? 0) <= 0 { throw AppError.validation(code: "exchange_rate_required", message: nil) }
         if !items.isEmpty {
-            let extras = (taxMinor ?? 0) + (serviceFeeMinor ?? 0) + (tipMinor ?? 0) - (discountMinor ?? 0)
-            guard try Int64.checkedSum(items.map(\.amountMinor)) + extras == amountMinor else { throw AppError.validation(code: "receipt_unreconciled", message: nil) }
+            let tax: Int64 = taxMinor ?? 0, fee: Int64 = serviceFeeMinor ?? 0, tip: Int64 = tipMinor ?? 0, discount: Int64 = discountMinor ?? 0
+            let extras: Int64 = tax + fee + tip - discount
+            let itemsTotal: Int64 = try Int64.checkedSum(items.map(\.amountMinor))
+            guard itemsTotal + extras == amountMinor else { throw AppError.validation(code: "receipt_unreconciled", message: nil) }
             guard !items.contains(where: { $0.amountMinor != 0 && $0.assignees.isEmpty }) else { throw AppError.validation(code: "unassigned_items", message: nil) }
         }
     }

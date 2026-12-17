@@ -12,20 +12,23 @@ concurrency:
 jobs:
   ios:
     name: iOS build + tests
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
       - name: Generate project
         run: brew install xcodegen && xcodegen generate
       - name: Unit + UI tests (demo backend, no secrets)
         run: |
           set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
           xcodebuild test \
             -project AsraySplit.xcodeproj -scheme AsraySplit \
-            -destination 'platform=iOS Simulator,name=iPhone 15' \
+            -destination "id=$SIM" \
             -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO | xcbeautify || exit 1
       - name: Release build (no development secrets)
