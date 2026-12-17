@@ -55,9 +55,12 @@ jobs:
       - name: pgTAP
         run: supabase test db
       - name: Trip scenario fuzzer (60 randomized multi-phone trips)
+        # Local throwaway Supabase DB: the CLI's stock credentials, read from `supabase status` rather than written here.
         run: |
           pip install --quiet psycopg2-binary
-          python3 scripts/fuzz/trip_fuzz.py --dsn "host=127.0.0.1 port=54322 dbname=postgres user=postgres password=postgres" \
+          DB_URL=$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')
+          test -n "$DB_URL"
+          python3 scripts/fuzz/trip_fuzz.py --dsn "$DB_URL" \
             --seed ${{ github.run_number }} --sequences 60 --steps 40
 
   functions:
