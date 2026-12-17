@@ -573,6 +573,24 @@ extension SupabaseBackend {
         try await chatRPC("list_trip_photos", ["p_trip_id": .string(tripID.sortKey)])
     }
 
+    func listPhotoFolders(tripID: TripID) async throws -> [PhotoFolder] {
+        try await chatRPC("list_trip_photo_folders", ["p_trip_id": .string(tripID.sortKey)])
+    }
+
+    func savePhotoFolder(tripID: TripID, id: UUID, name: String) async throws -> PhotoFolder {
+        try await chatRPC("save_trip_photo_folder", ["p_trip_id": .string(tripID.sortKey), "p_id": .string(id.sortKey), "p_name": .string(name)])
+    }
+
+    func deletePhotoFolder(id: UUID) async throws {
+        let _: JSONValue? = try? await chatRPC("delete_trip_photo_folder", ["p_id": .string(id.sortKey)])
+    }
+
+    func movePhotos(tripID: TripID, photoIDs: [UUID], to folderID: UUID?) async throws -> [TripPhoto] {
+        try await chatRPC("move_trip_photos", ["p_trip_id": .string(tripID.sortKey),
+                                               "p_photo_ids": .array(photoIDs.map { .string($0.sortKey) }),
+                                               "p_folder_id": folderID.map { .string($0.sortKey) } ?? .null])
+    }
+
     func uploadPhoto(_ photo: TripPhoto, data: Data) async throws -> TripPhoto {
         do {
             try await client.storage.from(Self.photoBucket)
@@ -729,3 +747,5 @@ extension SupabaseBackend {
         }
     }
 }
+
+extension SupabaseBackend: PhotoFolderService {}

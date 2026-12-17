@@ -68,6 +68,14 @@ struct TripPhotosView: View {
     @State private var saving = false
     @State private var editingSelection: EditBatch?
     @AppStorage("photos.sort") private var sort: PhotoSort = .recentlyAdded
+    /// nil = All photos.
+    @State private var folderFilter: UUID?
+    @State private var naming: FolderNaming?
+    @State private var folderName = ""
+    @State private var deletingFolder: PhotoFolder?
+
+    private enum FolderNaming: Identifiable { case new, rename(PhotoFolder); var id: String { if case .rename(let f) = self { f.id.uuidString } else { "new" } } }
+    private var isLeader: Bool { app.env.store.trip(tripID)?.canManage() ?? false }
 
     private var album: TripPhotoStore { app.env.photos }
     private var title: String {
@@ -79,9 +87,12 @@ struct TripPhotosView: View {
     var body: some View {
         // Photos sent in chat stay in the chat, not the album grid.
         let chatPhotoIDs = Set(app.env.chat.messages(for: tripID).compactMap { $0.deletedAt == nil ? $0.photoID : nil })
-        let photos = album.photos(for: tripID, sortedBy: sort).filter { !chatPhotoIDs.contains($0.id) }
+        let folders = album.folders(for: tripID)
+        let filter = folders.contains { $0.id == folderFilter } ? folderFilter : nil
+        let photos = album.photos(for: tripID, sortedBy: sort).filter { !chatPhotoIDs.contains($0.id) && (filter == nil || $0.folderId == filter) }
         ScrollView {
             statusBar(count: photos.count)
+            if !folders.isEmpty || isLeader { folderBar(folders, selected: filter) }
             if photos.isEmpty && album.importing == 0 {
                 ContentUnavailableView("No photos yet", systemImage: "photo.on.rectangle.angled")
                     .padding(.top, 40)
@@ -153,6 +164,19 @@ struct TripPhotosView: View {
                     }
                     .frame(minHeight: 44)
                     Spacer()
+                    if !folders.isEmpty {
+                        Menu {
+                            ForEach(folders) { folder in
+                                Button(folder.name) { Task { await move(to: folder.id) } }
+                            }
+                            if filter != nil {
+                                Button("Take out of this folder", role: .destructive) { Task { await move(to: nil) } }
+                            }
+                        } label: { Label("Move", systemImage: "folder").font(.headline) }
+                        .buttonStyle(.bordered)
+                        .disabled(selection.isEmpty)
+                        .accessibilityIdentifier("moveToFolder")
+                    }
                     Button { editingSelection = EditBatch(photos: photos.filter { selection.contains($0.id) }) } label: {
                         Label("Edit", systemImage: "slider.horizontal.3").font(.headline)
                     }
@@ -191,6 +215,7 @@ struct TripPhotosView: View {
             PhotoEditorView(photos: batch.photos)
         }
         .task { await seedUITestPhotosIfNeeded() }
+        .task { await album.refreshFolders(tripID: tripID) }
         // Backfill filter previews for photos added before previews existed (no-op when turned off).
         .task(id: photos.count) { album.ensurePreviews(photos.map(\.id)) }
     }
@@ -219,6 +244,86 @@ struct TripPhotosView: View {
         defer { saving = false }
         await saveTripPhotosToLibrary(photos, app: app)
         if selecting { selecting = false; selection = [] }
+    }
+
+    private func folderBar(_ folders: [PhotoFolder], selected: UUID?) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                folderChip(String(localized: "All photos"), symbol: "photo.on.rectangle", on: selected == nil) { folderFilter = nil }
+                ForEach(folders) { folder in
+                    folderChip(folder.name, symbol: "folder", on: selected == folder.id) { folderFilter = folder.id }
+                        .contextMenu {
+                            if isLeader {
+                                Button { folderName = folder.name; naming = .rename(folder) } label: { Label("Rename", systemImage: "pencil") }
+                                Button(role: .destructive) { deletingFolder = folder } label: { Label("Delete folder", systemImage: "trash") }
+                            }
+                        }
+                }
+                if isLeader {
+                    Button { folderName = ""; naming = .new } label: {
+                        Label("New folder", systemImage: "folder.badge.plus")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.35)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("newFolder")
+                }
+            }
+            .padding(.horizontal, 12).padding(.bottom, 8)
+        }
+        .alert(naming.map { if case .rename = $0 { String(localized: "Rename folder") } else { String(localized: "New folder") } } ?? "",
+               isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Name", text: $folderName)
+            Button("Cancel", role: .cancel) { naming = nil }
+            Button("Save") { saveFolder() }
+        } message: { Text("Everyone on the trip sees folders. Anyone can file their own photos; you can file anyone’s.") }
+        .confirmationDialog("Delete “\(deletingFolder?.name ?? "")”?", isPresented: Binding(get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }), titleVisibility: .visible) {
+            Button("Delete folder", role: .destructive) {
+                guard let folder = deletingFolder else { return }
+                Task {
+                    do { try await album.deleteFolder(folder); if folderFilter == folder.id { folderFilter = nil } } catch { app.report(error) }
+                }
+            }
+        } message: { Text("The photos stay in All photos.") }
+    }
+
+    private func folderChip(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(on ? Color.brand : Color.surface, in: Capsule())
+                .foregroundStyle(on ? Color.onBrand : Color.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func saveFolder() {
+        let target = naming
+        naming = nil
+        let name = folderName
+        Task {
+            do {
+                if case .rename(let folder) = target {
+                    try await album.saveFolder(tripID: tripID, id: folder.id, name: name)
+                } else {
+                    folderFilter = try await album.saveFolder(tripID: tripID, name: name).id
+                }
+            } catch { app.report(error) }
+        }
+    }
+
+    private func move(to folderID: UUID?) async {
+        do {
+            try await album.move(Array(selection), tripID: tripID, to: folderID)
+            let name = album.folders(for: tripID).first { $0.id == folderID }?.name
+            app.show(Toast(message: name.map { String(localized: "Moved to \($0)") } ?? String(localized: "Taken out of the folder"), style: .success))
+            selecting = false
+            selection = []
+        } catch { app.report(error) }
     }
 
     private func statusBar(count: Int) -> some View {
