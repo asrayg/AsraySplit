@@ -43,6 +43,7 @@ struct TripDetailView: View {
     let tripID: TripID
     @State private var model: TripDetailModel
     @State private var showFilters = false
+    @State private var showInsights = false
     @State private var pendingDelete: Expense?
 
     init(tripID: TripID) {
@@ -61,15 +62,34 @@ struct TripDetailView: View {
     private func content(_ trip: Trip) -> some View {
         @Bindable var model = model
         return List {
-            Section { TripHeader(trip: trip, balances: model.balances) }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-
+            // The trip card is the way into balances (and settling up, which lives there).
             Section {
-                AdaptiveStack(spacing: 10) {
-                    actionButton("Add", icon: "plus", id: "addExpense", primary: false) { app.sheet = .addExpense(trip.id) }
-                    actionButton("Scan", icon: "doc.viewfinder", id: "scanReceipt", primary: true) { app.sheet = .scanReceipt(trip.id) }
-                    actionButton("Settle", icon: "arrow.left.arrow.right.circle", id: "settleUp", primary: false) { app.sheet = .settleUp(trip.id, nil) }
+                // A button, not a NavigationLink: a List adds its own chevron to links, and the card has one.
+                Button { app.path.append(.balances(trip.id)) } label: {
+                    TripHeader(trip: trip, balances: model.balances).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("balancesLink")
+                .accessibilityHint(Text("Shows balances and settle up"))
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+
+            // One main action; scanning a receipt is the camera button beside it.
+            Section {
+                HStack(spacing: 10) {
+                    Button { app.sheet = .addExpense(trip.id) } label: {
+                        Label("Add expense", systemImage: "plus").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("addExpense")
+                    Button { app.sheet = .scanReceipt(trip.id) } label: {
+                        Image(systemName: "camera.viewfinder").font(.title3).frame(width: 30)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .fixedSize()
+                    .accessibilityLabel(Text("Scan a receipt"))
+                    .accessibilityIdentifier("scanReceipt")
                 }
                 .disabled(trip.isArchived)
             }
@@ -78,18 +98,6 @@ struct TripDetailView: View {
 
             if trip.isArchived {
                 Label("This trip is archived and read-only.", systemImage: "archivebox").foregroundStyle(.secondary)
-            }
-
-            Section {
-                NavigationLink(value: Route.balances(trip.id)) {
-                    Label("Balances & settle up", systemImage: "scalemass")
-                }
-                .accessibilityIdentifier("balancesLink")
-                NavigationLink(value: Route.receipts(trip.id)) { Label("Receipts", systemImage: "doc.text.image") }
-                NavigationLink(value: Route.activity(trip.id)) { Label("History", systemImage: "clock.arrow.circlepath") }
-                if !BuildFlavor.isCrew {
-                    NavigationLink { InsightsView(tripID: trip.id) } label: { Label("Insights", systemImage: "chart.pie") }
-                }
             }
 
             // The App Store build shows the itinerary as the Plan tab; the crew build's Plan tab is its built-in guide.
@@ -151,20 +159,25 @@ struct TripDetailView: View {
         .refreshable { app.eggs.refreshedMoney(); await store.refresh(tripID: trip.id) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.tripSettings(trip.id)) { Image(systemName: "gearshape") }
-                    .accessibilityLabel(Text("Trip settings"))
+                Menu {
+                    Button { app.path.append(.balances(trip.id)) } label: { Label("Balances & settle up", systemImage: "scalemass") }
+                    Button { app.path.append(.receipts(trip.id)) } label: { Label("Receipts", systemImage: "doc.text.image") }
+                    Button { app.path.append(.activity(trip.id)) } label: { Label("History", systemImage: "clock.arrow.circlepath") }
+                    if !BuildFlavor.isCrew {
+                        Button { showInsights = true } label: { Label("Insights", systemImage: "chart.pie") }
+                    }
+                    Divider()
+                    Button { app.path.append(.tripSettings(trip.id)) } label: { Label("Trip settings", systemImage: "gearshape") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel(Text("More"))
+                .accessibilityIdentifier("tripMore")
             }
         }
         .sheet(isPresented: $showFilters) { ExpenseFilterView(filter: $model.filter, trip: trip) }
+        .navigationDestination(isPresented: $showInsights) { InsightsView(tripID: trip.id) }
         .task(id: "\(store.version)-\(model.filter.hashValueKey)") { await model.load(store: store) }
-    }
-
-    private func actionButton(_ title: LocalizedStringKey, icon: String, id: String, primary: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon).labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity)
-        }
-        .buttonStyle(primary ? AnyButtonStyle(PrimaryButtonStyle()) : AnyButtonStyle(SecondaryButtonStyle()))
-        .accessibilityIdentifier(id)
     }
 
     private func delete(_ expense: Expense) async {
@@ -198,13 +211,15 @@ private struct TripHeader: View {
         let net = balances.net(for: me)
         VStack(alignment: .leading, spacing: 14) {
             AdaptiveStack(spacing: 12) {
-                TripIconView(trip: trip, size: 56)
+                TripIconView(trip: trip, size: 48)
+                // The name is already the screen title.
                 VStack(alignment: .leading) {
-                    Text(trip.name).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     if let start = trip.startDate, let end = trip.endDate {
-                        Text("\(start.shortDay) – \(end.shortDay) · \(trip.baseCurrency.rawValue)").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(start.shortDay) – \(end.shortDay)").font(.headline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    Text("\(trip.participants.count) people · \(trip.baseCurrency.rawValue)").font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack(alignment: .firstTextBaseline) {
@@ -216,6 +231,8 @@ private struct TripHeader: View {
                 if balances.isProjected {
                     Label("Includes unsynced changes", systemImage: "icloud.and.arrow.up").font(.caption).foregroundStyle(.secondary)
                 }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .accessibilityElement(children: .combine)
             if let summary {

@@ -235,3 +235,15 @@ extension View {
         }
     }
 }
+
+extension View {
+    /// An error alert for screens shown in a sheet: the root screen's alert can't appear on top of a sheet,
+    /// so errors raised inside one must be shown from inside it.
+    func errorAlert(_ error: Binding<AppError?>) -> some View {
+        alert(error.wrappedValue?.title ?? "", isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error.wrappedValue?.message ?? "")
+        }
+    }
+}
