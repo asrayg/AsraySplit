@@ -62,6 +62,7 @@
 		483F61292CF64A071B826BDA /* alarm-beacon.caf in Resources */ = {isa = PBXBuildFile; fileRef = E8C9EF6D247ABC0781EBC937 /* alarm-beacon.caf */; };
 		4940F3FD73195C2F71E8C533 /* AsraySplitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 544B147453C11A6FDD2EDDF8 /* AsraySplitApp.swift */; };
 		499AE101043382F6D6CFA59B /* Ledger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C02DE0EE1F20A1334D364AE /* Ledger.swift */; };
+		4AC308FB72FF3D78AA36D4DE /* ChatLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33A51F53BBA8770A4DD550B /* ChatLayoutTests.swift */; };
 		4B4C8C81AB58AEDCAF155BC9 /* SplitRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1E36D882CBFC1D5D7D3C25 /* SplitRule.swift */; };
 		4B8F52C30ED4E47B259FF53B /* trips.json in Resources */ = {isa = PBXBuildFile; fileRef = B1FA8654696ABB479E0F2175 /* trips.json */; };
 		4E57C0B81104BA282679727A /* alarm-siren.caf in Resources */ = {isa = PBXBuildFile; fileRef = 98518837C556C0E75BAC17C2 /* alarm-siren.caf */; };
@@ -376,6 +377,7 @@
 		CDF75442F218997199CD1E8E /* AsraySplit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AsraySplit.entitlements; sourceTree = "<group>"; };
 		CEA37DDDEF2B57E616FABBE6 /* Crew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crew.swift; sourceTree = "<group>"; };
 		D2575BCD194199D9BBCCE862 /* rainforest_subject.cube */ = {isa = PBXFileReference; path = rainforest_subject.cube; sourceTree = "<group>"; };
+		D33A51F53BBA8770A4DD550B /* ChatLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatLayoutTests.swift; sourceTree = "<group>"; };
 		D35CD0BB794F7EACE4965738 /* TripAreaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripAreaTests.swift; sourceTree = "<group>"; };
 		D59A665FF8F1962D4B6BE454 /* ChatStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStore.swift; sourceTree = "<group>"; };
 		D5D485E201362B9553E820FE /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -461,6 +463,7 @@
 			isa = PBXGroup;
 			children = (
 				B3CAF42FA10951AEE778E0C0 /* AppIconTests.swift */,
+				D33A51F53BBA8770A4DD550B /* ChatLayoutTests.swift */,
 				520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */,
 				A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */,
 				81603CD4F6BA71A6B4DC151E /* InMemoryAuthTests.swift */,
@@ -1303,6 +1306,7 @@
 				41AE9E9FBD292748D5654195 /* AlarmTests.swift in Sources */,
 				0DF4EBF529DCF61C6815B2E0 /* AllocationTests.swift in Sources */,
 				EE2CF956C5A7FF191A2E4835 /* AppIconTests.swift in Sources */,
+				4AC308FB72FF3D78AA36D4DE /* ChatLayoutTests.swift in Sources */,
 				477F07D7F8F82BBD1F9E9FE5 /* ChatStoreTests.swift in Sources */,
 				2B6B0B4C84740F0CAD7A8B8D /* ContractTests.swift in Sources */,
 				3619BD6B23497D74A165F2CA /* EasterEggTests.swift in Sources */,

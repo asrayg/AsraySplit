@@ -77,6 +77,43 @@ final class CoreFlowUITests: XCTestCase {
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the trip list has no tab bar")
     }
 
+    func testChatSendsMessagesLikeMessages() throws {
+        let app = launch(seeded: true)
+        try XCTSkipIf(isCrew(app), "crew flavor")
+        let trip = app.staticTexts["Lisbon Escape"]
+        XCTAssertTrue(trip.waitForExistence(timeout: 15))
+        trip.tap()
+        let tabs = app.tabBars.firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 10))
+        tabs.buttons["Chat"].tap()
+        let field = app.descendants(matching: .any)["chatField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["chatSend"].exists, "no send arrow until there is text")
+        XCTAssertTrue(app.buttons["chatPlus"].exists, "photos and location live behind +")
+        for text in ["Dinner at 8?", "🔥"] {
+            field.tap()
+            field.typeText(text)
+            XCTAssertTrue(app.buttons["chatSend"].waitForExistence(timeout: 3))
+            app.buttons["chatSend"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Dinner at 8?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Delivered"].waitForExistence(timeout: 10), "status under my last message")
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Delivered").count, 1, "only on the last one")
+        app.staticTexts["Dinner at 8?"].firstMatch.doubleTap()
+        let heart = app.buttons["React ❤️"]
+        XCTAssertTrue(heart.waitForExistence(timeout: 3), "double-tap opens tapbacks")
+        heart.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reactions: ❤️'")).firstMatch.waitForExistence(timeout: 5))
+        attach(app, "chat-imessage")
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testSettingsOffersExportSignOutAndAccountDeletion() throws {
         let app = launch(seeded: true)
         try XCTSkipIf(isCrew(app), "crew flavor")
