@@ -39,6 +39,7 @@ struct AppEnvironment {
         } else {
             let server = InMemoryServer()
             let inMemory = InMemoryBackend(server: server, userID: nil)
+            inMemory.accountsEnabled = arguments.contains("-uiTestingAuth")
             demo = inMemory
             backend = inMemory.backend
         }

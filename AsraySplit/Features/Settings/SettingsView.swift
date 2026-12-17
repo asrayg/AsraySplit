@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
+    @State private var emoji: String?
     @State private var currency: CurrencyCode = .usd
     @State private var preferences = NotificationPreferences()
     @State private var loadedPreferences = false
@@ -24,8 +25,14 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Profile") {
-                    TextField("Display name", text: $name).onSubmit(saveProfile)
+                    TextField("Display name", text: $name)
+                        .textContentType(.name)
+                        .submitLabel(.done)
+                        .onSubmit(saveProfile)
+                        .accessibilityIdentifier("displayNameField")
+                    AvatarPicker(selection: $emoji)
                     CurrencyPicker(selection: $currency, title: "Default currency")
+                        .accessibilityIdentifier("currencyPicker")
                     if app.isDemo { Label("Demo mode · data stays on this iPhone", systemImage: "theatermasks").foregroundStyle(.secondary) }
                 }
 
@@ -47,7 +54,7 @@ struct SettingsView: View {
                     }
                     LabeledContent("Photos waiting for Wi-Fi", value: "\(app.env.photos.pendingUpload.count)")
                     LabeledContent("Messages waiting to send", value: "\(app.env.chat.unsent.count)")
-                } footer: { Text("Changes are saved on this iPhone first and synced to your trips automatically. Photos wait for Wi-Fi.") }
+                } footer: { Text("Changes save on this iPhone first and sync automatically.") }
 
                 Section {
                     Toggle("Push notifications", isOn: $preferences.pushEnabled)
@@ -65,7 +72,7 @@ struct SettingsView: View {
                             .font(.footnote)
                     }
                 } header: { Text("Notifications") } footer: {
-                    Text("Notifications never include amounts or merchants unless you allow lock-screen details. Chat messages and new photos notify everyone in the trip; mute a trip in its settings to stop them. Settle-up emails are sent after a trip ends, or when someone you owe taps Remind.")
+                    Text("Amounts and places stay hidden on the lock screen unless you turn that on. To mute one trip, use its settings.")
                 }
                 .onChange(of: preferences) { _, value in
                     guard loadedPreferences else { return }
@@ -81,16 +88,18 @@ struct SettingsView: View {
                                                             set: { app.env.photos.setFilterPreviews($0) }))
                         .disabled(!app.env.photos.filtersAvailable)
                 } header: { Text("Photos") } footer: {
-                    Text("Keeps a small filtered preview of each trip photo on this iPhone. Apple’s on-device models pick a look for each photo; nothing is uploaded. Turn off to save space and battery.")
+                    Text("Shows a suggested filter for each trip photo. Made on this iPhone; nothing is uploaded.")
                 }
 
                 Section("Your data") {
                     if let exportURL {
                         ShareLink(item: exportURL) { Label("Share data export", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("shareExport")
                     } else {
                         Button { Task { await export() } } label: {
                             HStack { Label("Export my data", systemImage: "arrow.down.doc"); if exporting { Spacer(); ProgressView() } }
                         }
+                        .accessibilityIdentifier("exportData")
                     }
                     Link(destination: app.env.config.privacyURL) { Label("Privacy policy", systemImage: "hand.raised") }
                     Link(destination: app.env.config.termsURL) { Label("Terms of service", systemImage: "doc.plaintext") }
@@ -107,9 +116,8 @@ struct SettingsView: View {
                     }
                     Button("Sign out") { Task { unsynced = await store.unsyncedCount(); confirmSignOut = true } }
                         .accessibilityIdentifier("signOut")
-                    Button("Delete account", role: .destructive) { confirmDelete = true }
-                } footer: {
-                    Text("Deleting your account removes your profile, devices, receipt images and photos you uploaded, and trips only you belong to. Shared trips are handed to another member and your name is replaced with “Former traveler”.")
+                    Button("Delete account", role: .destructive) { deleteText = ""; confirmDelete = true }
+                        .accessibilityIdentifier("deleteAccount")
                 }
                 }
 
@@ -121,8 +129,10 @@ struct SettingsView: View {
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { saveProfile(); dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settingsDone") } }
             .task { await load() }
+            // Swiping the sheet down keeps edits too, not only Done.
+            .onDisappear(perform: saveProfile)
             .sheet(isPresented: $changingPassword) { NewPasswordView() }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button(unsynced > 0 ? "Sign out and discard \(unsynced) change(s)" : "Sign out", role: .destructive) {
@@ -139,9 +149,13 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("This permanently deletes your Asray Split account. It can’t be undone.").font(.headline)
-                    Text("Type DELETE to confirm.")
-                    TextField("DELETE", text: $deleteText).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    Text("This permanently deletes your account. It can’t be undone.").font(.headline)
+                    Text("Your profile, devices, uploaded receipts and photos, and trips only you belong to are deleted. In shared trips, your name becomes “Former traveler”.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    TextField("Type DELETE to confirm", text: $deleteText)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("deleteConfirmField")
                 }
                 Section {
                     if app.env.backend.kind == .supabase {
@@ -154,10 +168,13 @@ struct SettingsView: View {
                         Button("I didn’t use Sign in with Apple — delete", role: .destructive) { Task { await deleteAccount(appleCode: nil) } }
                             .disabled(deleteText != "DELETE" || deleting)
                     } else {
-                        Button("Delete demo account", role: .destructive) { Task { await deleteAccount(appleCode: nil) } }
+                        Button(app.isDemo ? "Delete demo account" : "Delete account", role: .destructive) { Task { await deleteAccount(appleCode: nil) } }
                             .disabled(deleteText != "DELETE" || deleting)
+                            .accessibilityIdentifier("confirmDeleteAccount")
                     }
-                } footer: { Text("If you signed in with Apple, confirm with Apple so we can revoke the app’s access to your Apple ID.") }
+                } footer: {
+                    if app.env.backend.kind == .supabase { Text("If you use Sign in with Apple, confirm with Apple so the app’s access to your Apple ID is revoked.") }
+                }
                 if deleting { ProgressView("Deleting…") }
             }
             .navigationTitle("Delete account")
@@ -168,6 +185,7 @@ struct SettingsView: View {
 
     private func load() async {
         name = app.profile?.displayName ?? ""
+        emoji = app.profile?.avatarEmoji
         currency = app.profile?.defaultCurrency ?? .usd
         if let remote = try? await app.env.backend.account.fetchNotificationPreferences() { preferences = remote }
         loadedPreferences = true
@@ -175,8 +193,9 @@ struct SettingsView: View {
 
     private func saveProfile() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, trimmed != app.profile?.displayName || currency != app.profile?.defaultCurrency else { return }
-        Task { await app.completeProfile(name: trimmed, emoji: app.profile?.avatarEmoji, currency: currency) }
+        guard !trimmed.isEmpty, let profile = app.profile,
+              trimmed != profile.displayName || currency != profile.defaultCurrency || emoji != profile.avatarEmoji else { return }
+        Task { await app.completeProfile(name: trimmed, emoji: emoji, currency: currency) }
     }
 
     private func export() async {
@@ -217,5 +236,28 @@ struct ScanPrivacyView: View {
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("Scanning & privacy")
+    }
+}
+
+/// The profile's avatar: a few travel emoji, shown on the trip list and to other travelers.
+@MainActor
+struct AvatarPicker: View {
+    @Binding var selection: String?
+    static let choices = ["🧳", "🌴", "🏔️", "🚲", "🎒", "🌮", "🎧", "⛵️"]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(Self.choices, id: \.self) { value in
+                    Button(value) { selection = value }
+                        .font(.title2)
+                        .padding(6)
+                        .background(selection == value ? Color.brand.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel(Text("Avatar \(value)"))
+                        .accessibilityAddTraits(selection == value ? .isSelected : [])
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

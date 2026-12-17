@@ -1,0 +1,386 @@
+import XCTest
+
+/// Sign up, sign in, forgot password, and every Settings row, the way a person would do them.
+/// Runs against the in-memory backend with realistic email accounts (`-uiTestingAuth`): new accounts must be
+/// confirmed, wrong passwords fail, and confirm/reset links are opened through the app's URL handler.
+/// Sign in with Apple can't be driven from UI tests; it's checked on a device.
+final class AuthSettingsUITests: XCTestCase {
+    private let email = "sam@example.com"
+    private let password = "beach2026"
+
+    override func setUp() { continueAfterFailure = false }
+
+    // MARK: Helpers
+
+    private func launch() throws -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-uiTestingAuth", "-emptyDemo"]
+        app.launch()
+        try XCTSkipIf(app.buttons["crew-Asray"].waitForExistence(timeout: 3), "crew flavor has no email sign-in")
+        XCTAssertTrue(app.textFields["emailField"].waitForExistence(timeout: 10), "starts on the sign-in screen")
+        return app
+    }
+
+    private func replace(_ field: XCUIElement, with text: String) {
+        field.tap()
+        let current = (field.value as? String) ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        if !current.isEmpty, current != placeholder {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+        }
+        field.typeText(text)
+    }
+
+    private func mode(_ app: XCUIApplication, _ title: String) {
+        app.segmentedControls["authMode"].buttons[title].tap()
+    }
+
+    /// Asserts an error alert containing `text` appears, then dismisses it.
+    private func expectAlert(_ app: XCUIApplication, containing text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "alert for “\(text)”", file: file, line: line)
+        let match = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(match.exists, "alert says “\(text)”; got \(alert.staticTexts.allElementsBoundByIndex.map(\.label))", file: file, line: line)
+        alert.buttons.firstMatch.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3), file: file, line: line)
+    }
+
+    /// Notification permission or "Save password?" prompts come from the system, not the app.
+    private func dismissSystemPrompt(_ preferred: [String] = ["Allow", "Not Now"]) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alert = springboard.alerts.firstMatch
+        guard alert.waitForExistence(timeout: 2) else { return }
+        for title in preferred where alert.buttons[title].exists { alert.buttons[title].tap(); return }
+        alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
+    }
+
+    private func signIn(_ app: XCUIApplication, email: String, password: String) {
+        mode(app, "Sign in")
+        replace(app.textFields["emailField"], with: email)
+        replace(app.secureTextFields["passwordField"], with: password)
+        app.buttons["authSubmit"].tap()
+    }
+
+    /// Sign up → confirm via the emailed link → name the profile → trip list.
+    private func createAccount(_ app: XCUIApplication, name: String = "Sam") {
+        mode(app, "Create account")
+        replace(app.textFields["emailField"], with: email)
+        replace(app.secureTextFields["passwordField"], with: password)
+        app.buttons["authSubmit"].tap()
+        XCTAssertTrue(app.staticTexts["authNotice"].waitForExistence(timeout: 5) || app.otherElements["authNotice"].exists)
+        app.open(URL(string: "asraysplit://auth-callback/confirm?email=\(email)")!)
+        let profileName = app.textFields["profileName"]
+        XCTAssertTrue(profileName.waitForExistence(timeout: 10), "a new account is asked for a name")
+        replace(profileName, with: name)
+        app.buttons["Avatar 🌴"].tap()
+        app.navigationBars.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 10), "lands on the trip list")
+    }
+
+    private func openSettings(_ app: XCUIApplication) {
+        app.buttons["settingsButton"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication, up: Bool = false) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { up ? app.swipeDown() : app.swipeUp() }
+        XCTAssertTrue(element.isHittable, "\(element) on screen")
+    }
+
+    private func signOut(_ app: XCUIApplication) {
+        openSettings(app)
+        let signOut = app.buttons["signOut"]
+        scrollTo(signOut, in: app)
+        signOut.tap()
+        let confirm = app.sheets.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign out'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "sign out asks first")
+        confirm.tap()
+        XCTAssertTrue(app.textFields["emailField"].waitForExistence(timeout: 10), "back on the sign-in screen")
+    }
+
+    // MARK: Sign up and sign in
+
+    func testSignUpValidatesThenConfirmsByEmailLink() throws {
+        let app = try launch()
+        mode(app, "Create account")
+        let emailField = app.textFields["emailField"], passwordField = app.secureTextFields["passwordField"]
+        let submit = app.buttons["authSubmit"]
+
+        // Return on the email field moves to the password field.
+        replace(emailField, with: "not-an-email\n")
+        XCTAssertEqual(passwordField.value(forKey: "hasKeyboardFocus") as? Bool, true, "return moves to the password")
+        passwordField.typeText("abc")
+        XCTAssertTrue(app.staticTexts["Use at least 8 characters."].exists)
+        XCTAssertFalse(submit.isEnabled)
+        replace(passwordField, with: "abcdefgh")
+        XCTAssertTrue(app.staticTexts["Include both letters and numbers."].exists)
+        XCTAssertFalse(submit.isEnabled)
+        replace(passwordField, with: password)
+        XCTAssertFalse(app.staticTexts["Include both letters and numbers."].exists, "no hint once the password is fine")
+        XCTAssertFalse(submit.isEnabled, "still off: the email isn't valid")
+        replace(emailField, with: "  Sam@Example.com ")
+        XCTAssertTrue(submit.isEnabled)
+        submit.tap()
+
+        let notice = app.descendants(matching: .any)["authNotice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), "asks to confirm the email")
+        XCTAssertTrue(app.segmentedControls["authMode"].buttons["Sign in"].isSelected, "switches to Sign in")
+
+        // Same address again.
+        mode(app, "Create account")
+        replace(passwordField, with: password)
+        submit.tap()
+        expectAlert(app, containing: "already exists")
+
+        // Not confirmed yet, then a wrong password, then an unknown address.
+        signIn(app, email: email, password: password)
+        expectAlert(app, containing: "Confirm your email first")
+        signIn(app, email: email, password: "wrong12345")
+        expectAlert(app, containing: "don’t match")
+        signIn(app, email: "nobody@example.com", password: password)
+        expectAlert(app, containing: "don’t match")
+
+        // The link in the email confirms the account and signs in.
+        app.open(URL(string: "asraysplit://auth-callback/confirm?email=\(email)")!)
+        let profileName = app.textFields["profileName"]
+        XCTAssertTrue(profileName.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars.buttons["Continue"].isEnabled, "a name is required")
+        replace(profileName, with: "Sam")
+        app.navigationBars.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["Create a trip"].waitForExistence(timeout: 10))
+    }
+
+    func testReturnKeyOnPasswordSignsIn() throws {
+        let app = try launch()
+        createAccount(app)
+        signOut(app)
+        mode(app, "Sign in")
+        replace(app.textFields["emailField"], with: email + "\n")
+        app.secureTextFields["passwordField"].typeText(password + "\n")
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 10), "Go on the keyboard signs in")
+    }
+
+    // MARK: Forgot password
+
+    func testForgotPasswordResetLinkSetsNewPassword() throws {
+        let app = try launch()
+        createAccount(app)
+        signOut(app)
+
+        // No email typed yet.
+        mode(app, "Sign in")
+        replace(app.textFields["emailField"], with: "")
+        app.buttons["Forgot password?"].tap()
+        expectAlert(app, containing: "valid email")
+
+        // An unknown address looks the same as a real one (no account lookup through this form).
+        replace(app.textFields["emailField"], with: "stranger@example.com")
+        app.buttons["Forgot password?"].tap()
+        XCTAssertTrue(app.staticTexts["We sent a reset link to stranger@example.com."].waitForExistence(timeout: 5))
+
+        replace(app.textFields["emailField"], with: email)
+        app.buttons["Forgot password?"].tap()
+        XCTAssertTrue(app.staticTexts["We sent a reset link to \(email)."].waitForExistence(timeout: 5))
+
+        // The emailed link signs in and asks for a new password.
+        app.open(URL(string: "asraysplit://auth-callback/reset?email=\(email)")!)
+        XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 10))
+        let field = app.secureTextFields["newPasswordField"]
+        let save = app.navigationBars["New password"].buttons["Save"]
+        field.tap()
+        field.typeText("short1")
+        XCTAssertFalse(save.isEnabled)
+        replace(field, with: password)
+        save.tap()
+        expectAlert(app, containing: "different from the old one")
+        replace(field, with: "sunset2027")
+        save.tap()
+        dismissSystemPrompt(["Not Now"])
+        XCTAssertTrue(app.navigationBars["New password"].waitForNonExistence(timeout: 5), "sheet closes")
+
+        // A used link doesn't work twice.
+        app.open(URL(string: "asraysplit://auth-callback/reset?email=\(email)")!)
+        expectAlert(app, containing: "expired")
+
+        signOut(app)
+        signIn(app, email: email, password: password)
+        expectAlert(app, containing: "don’t match")
+        signIn(app, email: email, password: "sunset2027")
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 10), "new password works")
+    }
+
+    // MARK: Settings
+
+    func testSettingsProfileNotificationsAndExport() throws {
+        let app = try launch()
+        createAccount(app)
+        openSettings(app)
+
+        XCTAssertTrue(app.staticTexts[email].exists || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", email)).firstMatch.exists,
+                      "shows who is signed in")
+
+        // Profile edits stick, including when the sheet is swiped away instead of tapping Done.
+        let name = app.textFields["displayNameField"]
+        XCTAssertEqual(name.value as? String, "Sam")
+        replace(name, with: "Sam Rivera")
+        app.buttons["Avatar 🎒"].tap()
+        app.buttons["currencyPicker"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'EUR'")).firstMatch.tap()
+        app.navigationBars["Settings"].swipeDown(velocity: .fast)
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 5))
+        openSettings(app)
+        XCTAssertEqual(app.textFields["displayNameField"].value as? String, "Sam Rivera")
+        XCTAssertTrue(app.buttons["Avatar 🎒"].isSelected)
+        XCTAssertTrue(app.buttons["currencyPicker"].label.contains("EUR"), app.buttons["currencyPicker"].label)
+
+        // A notification toggle round-trips to the server.
+        let payments = app.switches["Payments recorded"]
+        scrollTo(payments, in: app)
+        XCTAssertEqual(payments.value as? String, "1")
+        payments.switches.firstMatch.tap()
+        dismissSystemPrompt()
+        XCTAssertEqual(payments.value as? String, "0")
+        app.buttons["settingsDone"].tap()
+        openSettings(app)
+        let reloaded = app.switches["Payments recorded"]
+        scrollTo(reloaded, in: app)
+        XCTAssertEqual(reloaded.value as? String, "0", "saved to the account, not just the screen")
+
+        // Turning push off hides the per-kind switches.
+        let push = app.switches["Push notifications"]
+        scrollTo(push, in: app, up: true)
+        push.switches.firstMatch.tap()
+        XCTAssertFalse(app.switches["Payments recorded"].exists)
+        push.switches.firstMatch.tap()
+
+        // Sub-screens open and come back.
+        let sync = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sync'")).firstMatch
+        scrollTo(sync, in: app, up: true)
+        sync.tap()
+        XCTAssertTrue(app.navigationBars["Sync issues"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        if app.buttons["appIconLink"].exists {
+            app.buttons["appIconLink"].tap()
+            XCTAssertTrue(app.navigationBars["App icon"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        let scanning = app.buttons["How receipt scanning works"]
+        scrollTo(scanning, in: app)
+        scanning.tap()
+        XCTAssertTrue(app.navigationBars["Scanning & privacy"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Export makes a file to share.
+        let export = app.buttons["exportData"]
+        scrollTo(export, in: app)
+        export.tap()
+        XCTAssertTrue(app.buttons["shareExport"].waitForExistence(timeout: 10), "export ready to share")
+
+        // Legal and support rows exist (their URLs are checked in AppConfigTests).
+        for row in ["Privacy policy", "Terms of service", "Help & support"] { XCTAssertTrue(app.buttons[row].exists, row) }
+        let version = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Asray Split '")).firstMatch
+        scrollTo(version, in: app)
+    }
+
+    func testChangePasswordSignOutAndBackInKeepsTrips() throws {
+        let app = try launch()
+        createAccount(app)
+
+        // A trip made before signing out is there after signing back in.
+        app.buttons["Create a trip"].tap()
+        let tripName = app.textFields["tripName"]
+        XCTAssertTrue(tripName.waitForExistence(timeout: 5))
+        tripName.tap()
+        tripName.typeText("Kyoto\n")
+        app.buttons["saveTrip"].tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        app.buttons["backToTrips"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 5))
+
+        openSettings(app)
+        let change = app.buttons["changePassword"]
+        scrollTo(change, in: app)
+        change.tap()
+        XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 5))
+        let field = app.secureTextFields["newPasswordField"]
+        field.tap()
+        field.typeText(password)
+        app.navigationBars["New password"].buttons["Save"].tap()
+        expectAlert(app, containing: "different from the old one")
+        replace(field, with: "harbor2028")
+        app.navigationBars["New password"].buttons["Save"].tap()
+        dismissSystemPrompt(["Not Now"])
+        XCTAssertTrue(app.navigationBars["New password"].waitForNonExistence(timeout: 5))
+        app.buttons["settingsDone"].tap()
+
+        signOut(app)
+        XCTAssertFalse(app.staticTexts["Kyoto"].exists, "nothing from the account is left on screen")
+        signIn(app, email: email, password: password)
+        expectAlert(app, containing: "don’t match")
+        signIn(app, email: email, password: "harbor2028")
+        XCTAssertTrue(app.staticTexts["Kyoto"].waitForExistence(timeout: 10), "trips come back after signing in again")
+    }
+
+    func testDeleteAccountNeedsConfirmationAndRemovesTheLogin() throws {
+        let app = try launch()
+        createAccount(app)
+        openSettings(app)
+        let delete = app.buttons["deleteAccount"]
+        scrollTo(delete, in: app)
+        delete.tap()
+        let confirm = app.buttons["confirmDeleteAccount"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled, "needs DELETE typed first")
+        let field = app.textFields["deleteConfirmField"]
+        field.tap()
+        field.typeText("DEL")
+        XCTAssertFalse(confirm.isEnabled, "a partial word isn't enough")
+        replace(field, with: "DELETE")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        XCTAssertTrue(app.textFields["emailField"].waitForExistence(timeout: 10), "signed out after deleting")
+        signIn(app, email: email, password: password)
+        expectAlert(app, containing: "don’t match")
+    }
+
+    // MARK: Screenshots (only when SCREENSHOT_DIR is set)
+
+    private func capture(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    private func screenshots(contentSize: String?, suffix: String) throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] == nil, "set SCREENSHOT_DIR to capture")
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "-uiTestingAuth", "-emptyDemo"] + (contentSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+        app.launch()
+        XCTAssertTrue(app.textFields["emailField"].waitForExistence(timeout: 10))
+        capture("auth-01-sign-in\(suffix)")
+        mode(app, "Create account")
+        replace(app.textFields["emailField"], with: email)
+        replace(app.secureTextFields["passwordField"], with: "abc")
+        capture("auth-02-sign-up-hint\(suffix)")
+        replace(app.secureTextFields["passwordField"], with: password)
+        app.buttons["authSubmit"].tap()
+        _ = app.descendants(matching: .any)["authNotice"].waitForExistence(timeout: 5)
+        capture("auth-03-confirm-notice\(suffix)")
+        app.open(URL(string: "asraysplit://auth-callback/confirm?email=\(email)")!)
+        XCTAssertTrue(app.textFields["profileName"].waitForExistence(timeout: 10))
+        capture("auth-04-profile\(suffix)")
+        replace(app.textFields["profileName"], with: "Sam")
+        app.navigationBars.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 10))
+        openSettings(app)
+        capture("settings-01\(suffix)")
+        for page in 2...5 { app.swipeUp(); capture("settings-0\(page)\(suffix)") }
+        let delete = app.buttons["deleteAccount"]
+        scrollTo(delete, in: app)
+        delete.tap()
+        _ = app.buttons["confirmDeleteAccount"].waitForExistence(timeout: 5)
+        capture("settings-delete\(suffix)")
+    }
+
+    func testScreenshotsDefaultSize() throws { try screenshots(contentSize: nil, suffix: "") }
+    func testScreenshotsLargestText() throws { try screenshots(contentSize: "UICTContentSizeCategoryAccessibilityXXXL", suffix: "-ax5") }
+}
