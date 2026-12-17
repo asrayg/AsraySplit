@@ -268,19 +268,12 @@ extension ChatView {
     }
 
     private func reactionChips(_ message: ChatMessage, _ reactions: [ChatReaction]) -> some View {
-        let grouped = Dictionary(grouping: reactions, by: \.emoji).sorted { $0.value.count > $1.value.count || ($0.value.count == $1.value.count && $0.key < $1.key) }
+        let groups: [ReactionGroup] = ReactionGroup.make(reactions)
         return HStack(spacing: 4) {
-            ForEach(grouped, id: \.key) { emoji, people in
-                let mineToo = people.contains { $0.userId == chat.userID }
-                Button { Task { await chat.toggleReaction(emoji, on: message) } } label: {
-                    Text(people.count > 1 ? "\(emoji) \(people.count)" : emoji)
-                        .font(.caption)
-                        .padding(.horizontal, 7).padding(.vertical, 3)
-                        .background(mineToo ? Color.brand.opacity(0.25) : Color.surface, in: Capsule())
-                        .overlay(Capsule().stroke(mineToo ? Color.brand : Color.clear, lineWidth: 1))
+            ForEach(groups) { group in
+                ReactionChip(group: group, mine: group.includes(chat.userID)) {
+                    Task { await chat.toggleReaction(group.emoji, on: message) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("\(emoji) from \(people.map(\.displayName).joined(separator: ", "))"))
             }
         }
     }
@@ -353,5 +346,48 @@ private struct ChatPhotoBubble: View {
                     .task { await album.sync(tripIDs: [tripID], allowCellular: true) }
             }
         }
+    }
+}
+
+/// One emoji's reactions on a message, most-used first (ties by emoji).
+struct ReactionGroup: Identifiable, Equatable {
+    let emoji: String
+    let people: [ChatReaction]
+    var id: String { emoji }
+
+    func includes(_ user: UserID?) -> Bool { people.contains { $0.userId == user } }
+
+    static func make(_ reactions: [ChatReaction]) -> [ReactionGroup] {
+        let byEmoji: [String: [ChatReaction]] = Dictionary(grouping: reactions, by: { (r: ChatReaction) -> String in r.emoji })
+        let groups: [ReactionGroup] = byEmoji.map { (key: String, value: [ChatReaction]) -> ReactionGroup in
+            ReactionGroup(emoji: key, people: value)
+        }
+        return groups.sorted { (a: ReactionGroup, b: ReactionGroup) -> Bool in
+            if a.people.count != b.people.count { return a.people.count > b.people.count }
+            return a.emoji < b.emoji
+        }
+    }
+}
+
+private struct ReactionChip: View {
+    let group: ReactionGroup
+    let mine: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let count: Int = group.people.count
+        let title: String = count > 1 ? "\(group.emoji) \(count)" : group.emoji
+        let names: String = group.people.map(\.displayName).joined(separator: ", ")
+        let fill: Color = mine ? Color.brand.opacity(0.25) : Color.surface
+        let stroke: Color = mine ? Color.brand : Color.clear
+        return Button(action: action) {
+            Text(title)
+                .font(.caption)
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(fill, in: Capsule())
+                .overlay(Capsule().stroke(stroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(group.emoji) from \(names)"))
     }
 }
