@@ -33,7 +33,7 @@ final class AuthSettingsUITests: XCTestCase {
         field.typeText(text)
     }
 
-    /// Opens a link as if tapped in Mail. iOS asks "Open in “Asray Split”?" first.
+    /// Opens a link as if tapped in Mail. iOS asks "Open in “AsraySplit”?" first.
     private func openLink(_ app: XCUIApplication, _ link: String) {
         // XCUIApplication.open relaunches the app (losing the in-memory accounts); the system opener doesn't.
         XCUIDevice.shared.system.open(URL(string: link)!)
@@ -314,7 +314,7 @@ final class AuthSettingsUITests: XCTestCase {
 
         // Legal and support rows exist (their URLs are checked in AppConfigTests).
         for row in ["Privacy policy", "Terms of service", "Help & support"] { XCTAssertTrue(app.buttons[row].exists, row) }
-        let version = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Asray Split '")).firstMatch
+        let version = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'AsraySplit '")).firstMatch
         scrollTo(version, in: app)
     }
 

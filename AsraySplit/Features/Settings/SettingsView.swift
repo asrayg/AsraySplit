@@ -123,7 +123,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Text("Asray Split \(Bundle.main.appVersion ?? "")").font(.footnote).foregroundStyle(.secondary)
+                    Text("AsraySplit \(Bundle.main.appVersion ?? "")").font(.footnote).foregroundStyle(.secondary)
                     if app.eggs.isEnabled && app.eggs.foundCount > 0 { Text("🥚 \(app.eggs.foundCount)/\(Egg.allCases.count)").font(.footnote).foregroundStyle(.secondary) }
                 }
             }

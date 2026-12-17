@@ -6,7 +6,7 @@ import { adminClient, optionalEnv } from "../_shared/supabase.ts";
 import { verifyUnsubscribe } from "../_shared/email.ts";
 
 const page = (message: string, status = 200) => new Response(
-  `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Asray Split</title></head>
+  `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>AsraySplit</title></head>
 <body style="font-family:-apple-system,system-ui,sans-serif;max-width:480px;margin:64px auto;padding:0 16px;text-align:center"><p>${message}</p></body></html>`,
   { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 
@@ -20,5 +20,5 @@ Deno.serve(async (request) => {
   const { error } = await adminClient().rpc("disable_email_reminders", { p_user_id: userId });
   if (error) return page("Something went wrong. Please try again, or turn off reminder emails in the app.", 500);
   log("email_unsubscribed", {});
-  return page("You won’t get reminder emails from Asray Split anymore. You can turn them back on in Settings → Notifications.");
+  return page("You won’t get reminder emails from AsraySplit anymore. You can turn them back on in Settings → Notifications.");
 });

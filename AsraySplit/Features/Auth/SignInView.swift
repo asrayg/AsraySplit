@@ -16,7 +16,7 @@ struct SignInView: View {
                 Spacer(minLength: 60)
                 VStack(spacing: 14) {
                     AppMark(size: 72)
-                    Text("Asray Split").font(.title.bold())
+                    Text("AsraySplit").font(.title.bold())
                 }
                 .padding(.bottom, 12)
                 VStack(spacing: 12) {

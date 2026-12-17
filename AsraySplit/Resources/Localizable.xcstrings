@@ -454,10 +454,10 @@
     "Are you one of these travelers?" : {
 
     },
-    "Asray Split" : {
+    "AsraySplit" : {
 
     },
-    "Asray Split %@" : {
+    "AsraySplit %@" : {
 
     },
     "Assign %lld item(s) to someone." : {
@@ -1016,12 +1016,12 @@
     "Items, tax, tip and discounts must add up to the total." : {
 
     },
-    "Join “%@” on Asray Split: %@ — or enter code %@" : {
+    "Join “%@” on AsraySplit: %@ — or enter code %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Join “%1$@” on Asray Split: %2$@ — or enter code %3$@"
+            "value" : "Join “%1$@” on AsraySplit: %2$@ — or enter code %3$@"
           }
         }
       }
@@ -1688,7 +1688,7 @@
     "This looks like a receipt already in this trip." : {
 
     },
-    "This permanently deletes your Asray Split account. It can’t be undone." : {
+    "This permanently deletes your AsraySplit account. It can’t be undone." : {
 
     },
     "This person doesn’t owe you anything." : {

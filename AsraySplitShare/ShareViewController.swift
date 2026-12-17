@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// "Share to Asray Split": accepts a receipt image, PDF or text (e.g. an Uber/Lyft receipt) and drops it
+/// "Share to AsraySplit": accepts a receipt image, PDF or text (e.g. an Uber/Lyft receipt) and drops it
 /// into the shared inbox. The app picks it up, reads it and opens the split review.
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
@@ -42,11 +42,11 @@ private struct ShareView: View {
                 case .failed(let message):
                     Label(message, systemImage: "exclamationmark.triangle")
                 case .saved:
-                    Label("Added. Open Asray Split to review and split it.", systemImage: "checkmark.circle.fill")
+                    Label("Added. Open AsraySplit to review and split it.", systemImage: "checkmark.circle.fill")
                 case .ready:
                     Section("Trip") {
                         if trips.isEmpty {
-                            Text("Open Asray Split once to see your trips here. You can still save now and choose a trip later.")
+                            Text("Open AsraySplit once to see your trips here. You can still save now and choose a trip later.")
                                 .font(.footnote)
                         } else {
                             Picker("Add to", selection: $tripID) {
@@ -61,7 +61,7 @@ private struct ShareView: View {
                     }
                 }
             }
-            .navigationTitle("Asray Split")
+            .navigationTitle("AsraySplit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -36,7 +36,7 @@ export function renderEmail(job: EmailJob, links: { trip: string; unsubscribe: s
   const intro = job.kind === "payment_request"
     ? `${job.data.requested_by ?? "A trip member"} asked for a reminder about ${trip}. You owe ${total}:`
     : `${trip} has ended. You still owe ${total}:`;
-  const footer = "Asray Split doesn’t move money. Pay by cash, bank transfer, Venmo or PayPal, then record the payment in the app.";
+  const footer = "AsraySplit doesn’t move money. Pay by cash, bank transfer, Venmo or PayPal, then record the payment in the app.";
 
   const text = [
     intro,

@@ -208,7 +208,7 @@ struct InviteView: View {
                                 .accessibilityLabel(Text("Invite code \(invite.displayCode.map(String.init).joined(separator: " "))"))
                             Text("Expires \(invite.expiresAt.formatted(date: .abbreviated, time: .shortened)) · up to \(invite.maxUses) use(s)")
                                 .font(.caption).foregroundStyle(.secondary)
-                            ShareLink(item: url, subject: Text("Join \(trip.name)"), message: Text("Join “\(trip.name)” on Asray Split: \(url.absoluteString) — or enter code \(invite.displayCode)")) {
+                            ShareLink(item: url, subject: Text("Join \(trip.name)"), message: Text("Join “\(trip.name)” on AsraySplit: \(url.absoluteString) — or enter code \(invite.displayCode)")) {
                                 Label("Share invite link", systemImage: "square.and.arrow.up")
                             }
                             .buttonStyle(PrimaryButtonStyle())
