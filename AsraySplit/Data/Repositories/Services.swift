@@ -275,6 +275,17 @@ extension PhotoService {
     func downloadFullPhoto(_ photo: TripPhoto) async throws -> Data { throw AppError.notFound }
 }
 
+/// Photo folders. Leaders create, rename and delete them; anyone files their own photos, leaders anyone's.
+protocol PhotoFolderService: Sendable {
+    func listPhotoFolders(tripID: TripID) async throws -> [PhotoFolder]
+    /// Creates (new id) or renames (existing id). Idempotent.
+    func savePhotoFolder(tripID: TripID, id: UUID, name: String) async throws -> PhotoFolder
+    /// Photos in it go back to "All photos". Deleting a missing folder succeeds.
+    func deletePhotoFolder(id: UUID) async throws
+    /// Files photos into a folder, or out of any with nil. All or nothing. Returns the moved photos.
+    func movePhotos(tripID: TripID, photoIDs: [UUID], to folderID: UUID?) async throws -> [TripPhoto]
+}
+
 protocol LocationService: Sendable {
     func updateMyLocation(tripID: TripID, latitude: Double, longitude: Double, accuracy: Double?, recordedAt: Date) async throws
     func stopSharingLocation(tripID: TripID) async throws

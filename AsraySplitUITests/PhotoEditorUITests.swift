@@ -32,6 +32,38 @@ final class PhotoEditorUITests: XCTestCase {
         tab.tap()
     }
 
+    func testLeaderMakesAFolderAndFilesAPhoto() {
+        let app = XCUIApplication()
+        openPhotos(app)
+        let newFolder = app.buttons["newFolder"]
+        XCTAssertTrue(newFolder.waitForExistence(timeout: 10), "leaders can add folders")
+        newFolder.tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("Beach day")
+        app.alerts.buttons["Save"].tap()
+        let folder = app.buttons["Beach day"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 5), "the new folder is a chip")
+        XCTAssertTrue(app.staticTexts["0 photos"].waitForExistence(timeout: 5), "a new folder starts empty")
+
+        app.buttons["All photos"].tap()
+        XCTAssertTrue(app.staticTexts["2 photos"].waitForExistence(timeout: 10))
+        app.buttons["Select"].tap()
+        let first = firstPhoto(app)
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        let move = app.buttons["moveToFolder"]
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        move.tap()
+        app.buttons["Beach day"].firstMatch.tap()
+        folder.tap()
+        XCTAssertTrue(app.staticTexts["1 photo"].waitForExistence(timeout: 10), "the photo is in the folder")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "photo-folders"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Scrolls the filter strip until `look` can be tapped.
     private func revealLook(_ id: String, in app: XCUIApplication) -> XCUIElement {
         let look = app.buttons[id]

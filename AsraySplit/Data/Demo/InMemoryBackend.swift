@@ -300,6 +300,17 @@ extension InMemoryBackend {
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data { try await server.photoData(photo, for: user()) }
 }
 
+extension InMemoryBackend: PhotoFolderService {
+    func listPhotoFolders(tripID: TripID) async throws -> [PhotoFolder] { try await server.photoFolders(tripID, for: user()) }
+    func savePhotoFolder(tripID: TripID, id: UUID, name: String) async throws -> PhotoFolder {
+        try await server.savePhotoFolder(tripID, id: id, name: name, by: user())
+    }
+    func deletePhotoFolder(id: UUID) async throws { try await server.deletePhotoFolder(id, by: user()) }
+    func movePhotos(tripID: TripID, photoIDs: [UUID], to folderID: UUID?) async throws -> [TripPhoto] {
+        try await server.movePhotos(tripID, photoIDs: photoIDs, to: folderID, by: user())
+    }
+}
+
 extension InMemoryBackend {
     /// Demo: create the crew trip locally if it doesn't exist yet.
     func joinCrewTrip(name: String, code: String) async throws -> Trip {

@@ -39,6 +39,8 @@ final class TripPhotoStore {
     static let backgroundTaskID = "com.asray.split.photosync"
 
     private(set) var photos: [UUID: TripPhoto] = [:]
+    /// Folders per trip, as last read from the server.
+    private(set) var folders: [TripID: [PhotoFolder]] = [:]
     private(set) var pendingUpload: Set<UUID> = []
     /// Full-resolution copies on this phone not yet on the server.
     private(set) var pendingFullUpload: Set<UUID> = []
@@ -346,6 +348,7 @@ final class TripPhotoStore {
             }
         }
         for tripID in tripIDs {
+            await refreshFolders(tripID: tripID)
             guard let remote = try? await service.listPhotos(tripID: tripID) else { continue }
             var downloaded: [UUID] = []
             for photo in remote {
@@ -569,5 +572,51 @@ final class TripPhotoStore {
         thumbnails.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+}
+
+// MARK: Folders
+
+extension TripPhotoStore {
+    private var folderService: (any PhotoFolderService)? { service as? any PhotoFolderService }
+
+    func folders(for tripID: TripID) -> [PhotoFolder] { folders[tripID] ?? [] }
+
+    func refreshFolders(tripID: TripID) async {
+        guard let folderService, let list = try? await folderService.listPhotoFolders(tripID: tripID) else { return }
+        folders[tripID] = list
+        // A folder deleted elsewhere: its photos are back in "All photos".
+        let ids = Set(list.map(\.id))
+        for (id, photo) in photos where photo.tripId == tripID && photo.folderId.map({ !ids.contains($0) }) == true {
+            photos[id]?.folderId = nil
+        }
+    }
+
+    @discardableResult
+    func saveFolder(tripID: TripID, id: UUID = UUID(), name: String) async throws -> PhotoFolder {
+        guard let folderService else { throw AppError.notConfigured }
+        let folder = try await folderService.savePhotoFolder(tripID: tripID, id: id, name: name)
+        var list = folders[tripID] ?? []
+        if let index = list.firstIndex(where: { $0.id == folder.id }) { list[index] = folder } else { list.append(folder) }
+        folders[tripID] = list
+        return folder
+    }
+
+    func deleteFolder(_ folder: PhotoFolder) async throws {
+        guard let folderService else { throw AppError.notConfigured }
+        try await folderService.deletePhotoFolder(id: folder.id)
+        folders[folder.tripId]?.removeAll { $0.id == folder.id }
+        for (id, photo) in photos where photo.folderId == folder.id { photos[id]?.folderId = nil }
+        saveIndex()
+    }
+
+    /// Files photos into a folder (nil = out of every folder). Photos not uploaded yet can't be filed.
+    func move(_ ids: [UUID], tripID: TripID, to folderID: UUID?) async throws {
+        guard let folderService else { throw AppError.notConfigured }
+        let uploaded = ids.filter { !pendingUpload.contains($0) }
+        guard !uploaded.isEmpty else { throw AppError.validation(code: "photo_not_uploaded", message: nil) }
+        let moved = try await folderService.movePhotos(tripID: tripID, photoIDs: uploaded, to: folderID)
+        for photo in moved { photos[photo.id]?.folderId = photo.folderId }
+        saveIndex()
     }
 }

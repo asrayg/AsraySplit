@@ -24,6 +24,7 @@ actor InMemoryServer {
     private(set) var chatMessages: [UUID: ChatMessage] = [:]
     private var chatReactions: [UUID: [ChatReaction]] = [:]
     private(set) var tripPhotos: [UUID: (TripPhoto, Data)] = [:]
+    private(set) var photoFolders: [UUID: PhotoFolder] = [:]
     private var preferences: [UserID: NotificationPreferences] = [:]
     private var devices: [String: UserID] = [:]
     private var nextActivityID: Int64 = 1
@@ -897,5 +898,60 @@ extension InMemoryServer {
         guard let stored = tripPhotos[photo.id] else { throw AppError.notFound }
         try require(user, stored.0.tripId)
         return stored.1
+    }
+}
+
+// MARK: Photo folders (mirrors 20261218000200_photo_folders.sql)
+
+extension InMemoryServer {
+    func photoFolders(_ tripID: TripID, for user: UserID) throws -> [PhotoFolder] {
+        try gate()
+        try require(user, tripID)
+        return photoFolders.values.filter { $0.tripId == tripID }.sorted { ($0.createdAt ?? .distantPast, $0.id.sortKey) < ($1.createdAt ?? .distantPast, $1.id.sortKey) }
+    }
+
+    func savePhotoFolder(_ tripID: TripID, id: UUID, name: String, by user: UserID) throws -> PhotoFolder {
+        try gate()
+        try require(user, tripID, .admin, allowArchived: false)
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...PhotoFolder.maxName).contains(trimmed.count) else { throw AppError.validation(code: "invalid_folder", message: nil) }
+        if let existing = photoFolders[id], existing.tripId != tripID { throw AppError.notFound }
+        let siblings = photoFolders.values.filter { $0.tripId == tripID }
+        if photoFolders[id] == nil, siblings.count >= 50 { throw AppError.validation(code: "too_many_folders", message: nil) }
+        if siblings.contains(where: { $0.id != id && $0.name.lowercased() == trimmed.lowercased() }) {
+            throw AppError.conflict(code: "folder_exists", currentRevision: nil)
+        }
+        var folder = photoFolders[id] ?? PhotoFolder(id: id, tripId: tripID, name: trimmed, createdAt: clock())
+        folder.name = trimmed
+        photoFolders[id] = folder
+        return folder
+    }
+
+    func deletePhotoFolder(_ id: UUID, by user: UserID) throws {
+        try gate()
+        guard let folder = photoFolders[id] else { return }
+        try require(user, folder.tripId, .admin, allowArchived: false)
+        photoFolders[id] = nil
+        for (key, value) in tripPhotos where value.0.folderId == id {
+            var photo = value.0
+            photo.folderId = nil
+            tripPhotos[key] = (photo, value.1)
+        }
+    }
+
+    func movePhotos(_ tripID: TripID, photoIDs: [UUID], to folderID: UUID?, by user: UserID) throws -> [TripPhoto] {
+        try gate()
+        let role = try require(user, tripID, allowArchived: false)
+        if let folderID, photoFolders[folderID]?.tripId != tripID { throw AppError.notFound }
+        let ids = Set(photoIDs)
+        let found = ids.compactMap { tripPhotos[$0] }.filter { $0.0.tripId == tripID }
+        guard found.count == ids.count else { throw AppError.notFound }
+        if role < .admin, found.contains(where: { $0.0.uploaderId != user }) { throw AppError.notAuthorized(code: "admin_required") }
+        return ids.sorted { $0.sortKey < $1.sortKey }.map { id in
+            var (photo, data) = tripPhotos[id]!
+            photo.folderId = folderID
+            tripPhotos[id] = (photo, data)
+            return photo
+        }
     }
 }
