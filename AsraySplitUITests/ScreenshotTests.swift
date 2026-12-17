@@ -26,7 +26,9 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(trip.waitForExistence(timeout: 15))
             capture("01-trips\(suffix)")
             trip.tap()
-            XCTAssertTrue(app.buttons["addExpense"].waitForExistence(timeout: 10))
+            // The list can still be animating in after launch; tap again if the first tap didn't land.
+            if !app.tabBars.firstMatch.waitForExistence(timeout: 5) { trip.tap() }
+            XCTAssertTrue(app.tabBars.buttons["Money"].waitForExistence(timeout: 10), "the trip opened")
         }
         capture("02-trip\(suffix)")
         let balances = app.buttons["balancesLink"].firstMatch
@@ -40,6 +42,16 @@ final class ScreenshotTests: XCTestCase {
         add.tap()
         sleep(1)
         capture("04-add-expense\(suffix)")
+        // The trip's other tabs (both flavors have a tab bar).
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.waitForExistence(timeout: 3) { cancel.tap() }
+        for (i, tab) in ["Chat", "Photos", "Plan", "Map"].enumerated() {
+            let button = app.tabBars.buttons[tab]
+            guard button.waitForExistence(timeout: 5) else { continue }
+            button.tap()
+            sleep(2)
+            capture("0\(i + 5)-\(tab.lowercased())\(suffix)")
+        }
     }
 
     func testScreensDefaultSize() { run(contentSize: nil, suffix: "") }

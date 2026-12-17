@@ -38,6 +38,7 @@ struct BalanceText: View {
     var body: some View {
         Text(Money(minorUnits: abs(minor), currency: currency).formatted())
             .font(font.monospacedDigit())
+            .amountStyle()
             .foregroundStyle(minor > 0 ? Color.positive : minor < 0 ? Color.negative : Color.secondary)
     }
 }
@@ -202,4 +203,10 @@ extension Trip {
         if to == me { return String(localized: "\(name(of: from)) pays you") }
         return String(localized: "\(name(of: from)) pays \(name(of: to))")
     }
+}
+
+extension View {
+    /// A money amount: stays on one line (shrinking rather than breaking "€46.45" in two at large text sizes)
+    /// and keeps its width while the label beside it wraps.
+    func amountStyle() -> some View { lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1) }
 }

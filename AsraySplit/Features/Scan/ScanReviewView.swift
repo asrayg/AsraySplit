@@ -156,7 +156,7 @@ struct ScanReviewView: View {
                 extra("Tip", $model.tipMinor, field: "tip")
                 extra("Discount", $model.discountMinor, field: "discount")
                 extra("Total (printed)", $model.declaredTotalMinor, field: "total")
-                LabeledContent("Calculated total") { Text(Money(minorUnits: model.computedTotal, currency: model.currency).formatted()).bold().monospacedDigit() }
+                LabeledContent("Calculated total") { Text(Money(minorUnits: model.computedTotal, currency: model.currency).formatted()).bold().monospacedDigit().amountStyle() }
                 ForEach(Array(model.discrepancies.enumerated()), id: \.offset) { _, issue in
                     Label(issue.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warning).font(.footnote)
                 }
@@ -172,7 +172,7 @@ struct ScanReviewView: View {
             Section {
                 ForEach(model.trip.activeParticipants) { person in
                     if let share = model.perPerson[person.id], share != 0 {
-                        LabeledContent(person.displayName) { Text(Money(minorUnits: share, currency: model.currency).formatted()).monospacedDigit() }
+                        LabeledContent(person.displayName) { Text(Money(minorUnits: share, currency: model.currency).formatted()).monospacedDigit().amountStyle() }
                     }
                 }
             } header: { Text("Everyone’s share") }
