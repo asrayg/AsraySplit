@@ -1,6 +1,6 @@
 # Current state
 
-Updated: 2026-12-02
+Updated: 2026-12-16
 
 ## Verified in this environment
 
@@ -63,6 +63,25 @@ trip ends, plus a "Remind" action for the person owed) with signed one-click uns
 **M8 (partial)** — adaptive light/dark + increased-contrast palette, Dynamic Type-friendly fonts, 44pt
 targets, VoiceOver labels on custom controls, no color-only meaning for balances, original app icon,
 privacy manifest, privacy/terms/support pages (`web/`).
+
+## Release candidate status (2026-12-16)
+
+- **Sign-in:** Sign in with Apple, plus email + password (sign up with email confirmation, sign in, forgot/change
+  password, Keychain autofill via `webcredentials`). The email magic-link option was removed from the UI.
+- **Navigation (App Store build):** the trip list opens each trip into a bottom tab bar (Money, Chat, Photos, Plan,
+  Map) with a "‹ Trips" button; deep links and notifications open the right trip and tab.
+- **New since 12-02:** trip icons (any emoji or an owner/admin photo, `trip-icons` bucket), itinerary import
+  (Google Docs link, PDF, screenshots, pasted text; on-device parsing; review before save), torn-ticket app icon
+  with alternates. Migrations `20261216000100_trip_icons` and `20261216000200_trip_itineraries` are applied to
+  production.
+- **Production checks:** cron jobs `maintenance-every-minute`, `purge-expired-records` and `settle-up-reminders`
+  are active; `maintenance` ran 60 times in the last hour with 0% errors. Push delivery to a real device is not
+  yet verified.
+- **Receipts** are read entirely on the phone (Vision OCR → Apple on-device model where available → nearby
+  iPhone → rule-based parser); `scan-receipt` (server AI) is not used.
+- **Tests:** 171 unit tests; UI tests including the screenshot tour of every tab at default and AX5 text sizes.
+- **Still open:** device testing of two real accounts end to end, push on device, GitHub CI iOS job (runner Xcode
+  is older than local), legal review, App Review phone number and submission.
 
 ## Known gaps / next steps
 
