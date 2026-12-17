@@ -100,6 +100,14 @@ struct TripDetailView: View {
                 Label("This trip is archived and read-only.", systemImage: "archivebox").foregroundStyle(.secondary)
             }
 
+            if TripSetupCard.isEnabled(), !BuildFlavor.isCrew {
+                Section {
+                    TripSetupCard(trip: trip, hasExpenses: !model.expenses.isEmpty || model.filter.isActive)
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+            }
+
             // The App Store build shows the itinerary as the Plan tab; the crew build's Plan tab is its built-in guide.
             if BuildFlavor.isCrew {
                 Section {
