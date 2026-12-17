@@ -33,6 +33,7 @@ const GENERIC: Record<string, string> = {
   alarm_set: "Your trip leader set an alarm for you",
   alarm_changed: "Your trip leader changed an alarm",
   itinerary_updated: "The trip plan was updated",
+  photos_expiring: "Trip photos will be removed soon",
 };
 
 export function buildAPNsPayload(job: PushJob, context: PushContext): Record<string, unknown> {

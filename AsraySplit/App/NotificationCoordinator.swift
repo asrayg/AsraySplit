@@ -179,7 +179,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
                     return
                 }
                 if let kind { self.onOpenKind?(kind) }
-                if let link, !["chat_message", "announcement", "chat_reaction", "photos_added", "itinerary_updated", "plan_reminder"].contains(kind ?? "") { self.onOpen?(link) }
+                if let link, !["chat_message", "announcement", "chat_reaction", "photos_added", "photos_expiring", "itinerary_updated", "plan_reminder"].contains(kind ?? "") { self.onOpen?(link) }
             }
             completionHandler()
         }

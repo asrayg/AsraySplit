@@ -300,6 +300,10 @@ extension InMemoryBackend {
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data { try await server.photoData(photo, for: user()) }
 }
 
+extension InMemoryBackend: TripAppIconService {
+    func setTripAppIcon(tripID: TripID, icon: String?) async throws -> Trip { try await server.setTripAppIcon(tripID, icon: icon, by: user()) }
+}
+
 extension InMemoryBackend: PhotoFolderService {
     func listPhotoFolders(tripID: TripID) async throws -> [PhotoFolder] { try await server.photoFolders(tripID, for: user()) }
     func savePhotoFolder(tripID: TripID, id: UUID, name: String) async throws -> PhotoFolder {

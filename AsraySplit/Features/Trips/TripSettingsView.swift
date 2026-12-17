@@ -39,6 +39,14 @@ struct TripSettingsView: View {
                         .accessibilityIdentifier("invitePeople")
                 }
                 if canAdmin { Button { showEdit = true } label: { Label("Edit trip details", systemImage: "pencil") } }
+                if canAdmin && UIApplication.shared.supportsAlternateIcons {
+                    NavigationLink { TripAppIconPicker(trip: trip) } label: {
+                        LabeledContent {
+                            Text(trip.appIcon.flatMap(AppIconChoice.init(rawValue:))?.title ?? "Off")
+                        } label: { Label("Everyone’s app icon", systemImage: "app.badge") }
+                    }
+                    .accessibilityIdentifier("tripAppIcon")
+                }
             }
 
             Section {
