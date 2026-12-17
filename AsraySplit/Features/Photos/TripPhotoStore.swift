@@ -486,7 +486,7 @@ final class TripPhotoStore {
         }
     }
 
-    private func filterRenderer() async -> PhotoFilterRenderer? {
+    func filterRenderer() async -> PhotoFilterRenderer? {
         guard filtersAvailable else { return nil }
         if let rendererTask { return await rendererTask.value }
         let make = makeFilterRenderer
