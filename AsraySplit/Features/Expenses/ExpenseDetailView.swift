@@ -77,7 +77,7 @@ struct ExpenseDetailView: View {
                             HStack {
                                 Text(item.quantity == 1 ? item.name : "\(NSDecimalNumber(decimal: item.quantity).stringValue)× \(item.name)")
                                 Spacer()
-                                Text(Money(minorUnits: item.amountMinor, currency: expense.originalCurrency).formatted()).monospacedDigit()
+                                Text(Money(minorUnits: item.amountMinor, currency: expense.originalCurrency).formatted()).monospacedDigit().amountStyle()
                             }
                             Text(item.assignees.map { trip.name(of: $0.participantId) }.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                         }
@@ -102,7 +102,7 @@ struct ExpenseDetailView: View {
                         }
                         Spacer()
                         VStack(alignment: .trailing) {
-                            Text(Money(minorUnits: share.amountMinor, currency: expense.originalCurrency).formatted()).bold().monospacedDigit()
+                            Text(Money(minorUnits: share.amountMinor, currency: expense.originalCurrency).formatted()).bold().monospacedDigit().amountStyle()
                             if expense.isForeignCurrency, let base = share.baseAmountMinor {
                                 Text(Money(minorUnits: base, currency: expense.baseCurrency).formatted()).font(.caption).foregroundStyle(.secondary)
                             }
@@ -156,7 +156,7 @@ struct ExpenseDetailView: View {
     @ViewBuilder
     private func extrasRow(_ title: LocalizedStringKey, _ minor: Int64?, _ expense: Expense) -> some View {
         if let minor, minor != 0 {
-            LabeledContent(title) { Text(Money(minorUnits: minor, currency: expense.originalCurrency).formatted()).monospacedDigit() }
+            LabeledContent(title) { Text(Money(minorUnits: minor, currency: expense.originalCurrency).formatted()).monospacedDigit().amountStyle() }
         }
     }
 
