@@ -105,6 +105,8 @@ struct TripDetailView: View {
                 Section {
                     NavigationLink(value: Route.itinerary(trip.id)) { Label("Itinerary", systemImage: "calendar") }
                         .accessibilityIdentifier("itineraryNavLink")
+                    NavigationLink(value: Route.alarms(trip.id)) { Label("Alarms", systemImage: "alarm") }
+                        .accessibilityIdentifier("alarmsNavLink")
                 }
             }
 

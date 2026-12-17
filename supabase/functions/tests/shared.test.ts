@@ -135,3 +135,14 @@ test("logs are redacted and RPC errors mapped", () => {
   assert.equal(fromPostgrest({ code: "42501", message: "not_trip_member" })?.status, 403);
   assert.equal(fromPostgrest(null), null);
 });
+
+test("alarm pushes show their text and wake the app to reschedule", () => {
+  const job = { id: 3, user_id: "u", trip_id: "t", kind: "alarm_set",
+    payload: { trip_id: "t", entity_id: "a", kind: "alarm_set", title: "⏰ Asray set an alarm for you", body: "Airport shuttle · Sun, Dec 20 at 5:30 AM" } };
+  const payload = buildAPNsPayload(job, { tripName: "Lisbon", showDetails: false });
+  assert.equal((payload.aps as any).alert.body, "Airport shuttle · Sun, Dec 20 at 5:30 AM");
+  assert.equal((payload.aps as any)["content-available"], 1);
+  assert.equal((payload.aps as any)["interruption-level"], "time-sensitive");
+  const expense = buildAPNsPayload({ ...job, kind: "expense_created" }, { showDetails: false });
+  assert.equal((expense.aps as any)["content-available"], undefined);
+});

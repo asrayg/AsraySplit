@@ -230,6 +230,7 @@ extension View {
             case .photos(let id): TripPhotosView(tripID: id)
             case .map(let id): TripMapView(tripID: id)
             case .itinerary(let id): ItineraryView(tripID: id)
+            case .alarms(let id): TripAlarmsView(tripID: id)
             }
         }
     }

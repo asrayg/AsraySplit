@@ -4,6 +4,7 @@ import Foundation
 /// It is written only into an `InMemoryServer`; there is no code path that uploads it to Supabase.
 enum DemoData {
     static let demoUserID = UUID(uuidString: "00000000-DE30-4000-8000-000000000001")!
+    static let mayaUserID = UUID(uuidString: "00000000-DE30-4000-8000-000000000002")!
 
     static func seed(_ server: InMemoryServer, user: UserID = demoUserID, now: Date = .now) async {
         await server.ensureProfile(user, name: String(localized: "You"))
@@ -21,6 +22,12 @@ enum DemoData {
         guard let trip = try? await server.createTrip(draft, by: user) else { return }
         let ids = trip.participants.map(\.id)
         let me = trip.participant(forUser: user)!.id
+        // Maya has the app and joined, so group features (alarms for chosen people, chat) have someone to point at.
+        if let maya = trip.participants.first(where: { $0.displayName == "Maya" }),
+           let invite = try? await server.createInvite(trip.id, role: .member, hours: 1, maxUses: 1, participantID: maya.id, by: user) {
+            await server.ensureProfile(mayaUserID, name: "Maya")
+            _ = try? await server.acceptInvite(invite.code, claim: nil, by: mayaUserID)
+        }
 
         func equal(_ title: String, _ amount: Int64, payer: ParticipantID, category: ExpenseCategory, hoursAgo: Double, method: PaymentMethod = .card) async {
             guard let shares = try? SplitRule.equal(ids).allocate(total: amount) else { return }

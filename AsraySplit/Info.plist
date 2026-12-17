@@ -49,6 +49,8 @@
 	<array>
 		<string>venmo</string>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Trip alarms ring loudly, even in silent mode, so nobody misses the early shuttle.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connect to trip members’ iPhones nearby so chat and receipts work without internet.</string>
 	<key>NSBonjourServices</key>

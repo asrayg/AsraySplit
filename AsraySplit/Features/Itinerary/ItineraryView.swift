@@ -54,6 +54,9 @@ struct ItineraryView: View {
             }
         }
         .toolbar {
+            NavigationLink(value: Route.alarms(trip.id)) { Image(systemName: "alarm") }
+                .accessibilityLabel("Alarms")
+                .accessibilityIdentifier("alarmsLink")
             if canEdit(trip), itinerary != nil {
                 Menu {
                     Button { showImport = true } label: { Label("Import itinerary", systemImage: "square.and.arrow.down") }
