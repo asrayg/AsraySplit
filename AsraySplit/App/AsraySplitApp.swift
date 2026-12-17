@@ -35,6 +35,13 @@ struct AsraySplitApp: App {
                 .tint(.brand)
                 .onAppear {
                     appDelegate.onToken = { [weak model] token in Task { @MainActor in model?.env.notifications.didRegister(token: token) } }
+                    // A leader set or changed an alarm: reschedule it on this phone even if the app is closed.
+                    appDelegate.onRemoteNotification = { [weak model] userInfo in
+                        guard let model, let kind = userInfo["kind"] as? String, kind.hasPrefix("alarm_"),
+                              let trip = (userInfo["trip_id"] as? String).flatMap(UUID.init(uuidString:)) else { return false }
+                        await model.alarms.refresh(tripID: trip)
+                        return true
+                    }
                     model.start()
                 }
                 .onOpenURL { model.handle(url: $0) }
@@ -47,7 +54,7 @@ struct AsraySplitApp: App {
             model.processSharedInbox()
             model.env.location.resume()
             model.eggs.appOpened()
-            Task { await model.store.syncNow() }
+            Task { await model.store.syncNow(); await model.alarms.refreshAll() }
         }
     }
 }
