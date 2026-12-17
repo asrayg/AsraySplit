@@ -15,7 +15,7 @@ struct RootView: View {
             case .needsProfile:
                 ProfileSetupView()
             case .ready:
-                MainView()
+                MainView().modifier(LostChangesAlert())
             }
         }
         .animation(.default, value: app.phase)
@@ -231,6 +231,7 @@ extension View {
             case .photos(let id): TripPhotosView(tripID: id)
             case .map(let id): TripMapView(tripID: id)
             case .itinerary(let id): ItineraryView(tripID: id)
+            case .alarms(let id): TripAlarmsView(tripID: id)
             }
         }
     }

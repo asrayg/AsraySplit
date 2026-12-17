@@ -201,6 +201,14 @@ struct ItineraryManualEditView: View {
                 let saved = try await app.env.backend.itinerary.saveItinerary(ItinerarySave(tripID: trip.id, days: checked.days, source: nil), expectedRevision: existing.revision)
                 onSaved(saved)
                 dismiss()
+            } catch AppError.conflict(let code, _) where code == "revision_conflict" {
+                // Someone else saved the plan meanwhile. Pick up their revision but keep this person's edits on
+                // screen, so tapping Save again (after looking) goes through instead of failing forever.
+                if let latest = try? await app.env.backend.itinerary.fetchItinerary(tripID: trip.id) {
+                    existing = latest
+                    onSaved(latest)
+                }
+                app.report(AppError.conflict(code: "revision_conflict", currentRevision: existing.revision))
             } catch {
                 app.report(error)
             }
