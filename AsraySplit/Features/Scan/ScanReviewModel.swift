@@ -133,7 +133,10 @@ final class ScanReviewModel {
     var riders: Set<ParticipantID> { Set(lines.first?.assignees.keys.map { $0 } ?? []) }
 
     var itemsSum: Int64 { lines.reduce(0) { $0 + ($1.amountMinor ?? 0) } }
-    var extras: Int64 { (taxMinor ?? 0) + (serviceFeeMinor ?? 0) + (tipMinor ?? 0) - (discountMinor ?? 0) }
+    var extras: Int64 {
+        let tax: Int64 = taxMinor ?? 0, fee: Int64 = serviceFeeMinor ?? 0, tip: Int64 = tipMinor ?? 0, discount: Int64 = discountMinor ?? 0
+        return tax + fee + tip - discount
+    }
     var computedTotal: Int64 { itemsSum + extras }
 
     var totals: ReceiptTotals {
