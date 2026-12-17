@@ -221,6 +221,8 @@ struct ChatView: View {
                     Text(message.sentAt, style: .time)
                     if mine && chat.unsent.contains(message.id) {
                         Image(systemName: "clock").accessibilityLabel(Text("Not synced yet"))
+                    } else if mine && chat.failed.contains(message.id) {
+                        Label("Not sent", systemImage: "exclamationmark.circle").foregroundStyle(.orange)
                     }
                 }
                 .font(.caption2).foregroundStyle(.secondary)

@@ -15,7 +15,7 @@ struct RootView: View {
             case .needsProfile:
                 ProfileSetupView()
             case .ready:
-                MainView()
+                MainView().modifier(LostChangesAlert())
             }
         }
         .animation(.default, value: app.phase)

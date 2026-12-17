@@ -19,6 +19,9 @@ actor InMemoryServer {
     private var receiptData: [UUID: Data] = [:]
     private(set) var tripIcons: [String: Data] = [:]
     private var itineraries: [TripID: TripItinerary] = [:]
+    private(set) var chatMessages: [UUID: ChatMessage] = [:]
+    private var chatReactions: [UUID: [ChatReaction]] = [:]
+    private(set) var tripPhotos: [UUID: (TripPhoto, Data)] = [:]
     private var preferences: [UserID: NotificationPreferences] = [:]
     private var devices: [String: UserID] = [:]
     private var nextActivityID: Int64 = 1
@@ -665,5 +668,115 @@ extension InMemoryServer {
         next.updatedAt = clock()
         itineraries[save.tripID] = next
         return next
+    }
+}
+
+// MARK: Chat & photos (mirror post/edit/delete_trip_message, set_message_reaction, list_trip_messages,
+// register_trip_photo and list_trip_photos). Kept per server so separate demo sessions and tests never share them.
+
+extension InMemoryServer {
+    func listMessages(_ tripID: TripID, for user: UserID) throws -> [ChatMessage] {
+        try gate()
+        try require(user, tripID)
+        return chatMessages.values.filter { $0.tripId == tripID }
+            .sorted { ($0.sentAt, $0.id.sortKey) < ($1.sentAt, $1.id.sortKey) }
+            .map { withReactions($0) }
+    }
+
+    func postMessage(_ message: ChatMessage, by user: UserID) throws -> ChatMessage {
+        try gate()
+        try require(user, message.tripId)
+        let body = message.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty, message.body.unicodeScalars.count <= ChatMessage.maxLength else { throw AppError.validation(code: "invalid_message", message: nil) }
+        if message.isAnnouncement == true, trips[message.tripId]?.ownerId != user {
+            throw AppError.notAuthorized(code: "announcements_restricted")
+        }
+        if let existing = chatMessages[message.id] {
+            guard existing.tripId == message.tripId, existing.senderId == user else { throw AppError.conflict(code: "message_id_conflict", currentRevision: nil) }
+            var copy = existing
+            copy.reactions = []
+            return copy
+        }
+        let name = trips[message.tripId]?.participant(forUser: user)?.displayName ?? "Someone"
+        let stored = ChatMessage(id: message.id, tripId: message.tripId, senderId: user, senderName: name, body: body,
+                                 sentAt: min(message.sentAt, clock()), createdAt: clock(), isAnnouncement: message.isAnnouncement == true,
+                                 editedAt: nil, deletedAt: nil,
+                                 replyTo: message.replyTo.flatMap { chatMessages[$0]?.tripId == message.tripId ? $0 : nil }, reactions: [])
+        chatMessages[stored.id] = stored
+        return stored
+    }
+
+    func changeMessage(_ id: UUID, body: String?, by user: UserID) throws -> ChatMessage {
+        try gate()
+        guard var message = chatMessages[id] else { throw AppError.notFound }
+        try require(user, message.tripId)
+        guard message.senderId == user else { throw AppError.notAuthorized(code: "not_your_message") }
+        if let body {
+            if message.deletedAt != nil { return message }
+            let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, body.unicodeScalars.count <= ChatMessage.maxLength else { throw AppError.validation(code: "invalid_message", message: nil) }
+            message.body = trimmed
+            message.editedAt = clock()
+        } else {
+            message.body = ""
+            message.deletedAt = message.deletedAt ?? clock()
+        }
+        chatMessages[id] = message
+        return message
+    }
+
+    func setReaction(_ messageID: UUID, emoji: String, on: Bool, by user: UserID) throws {
+        try gate()
+        guard let message = chatMessages[messageID], message.deletedAt == nil else { throw AppError.notFound }
+        try require(user, message.tripId)
+        guard (1...16).contains(emoji.count) else { throw AppError.validation(code: "invalid_reaction", message: nil) }
+        var list = chatReactions[messageID] ?? []
+        if on {
+            if !list.contains(where: { $0.userId == user && $0.emoji == emoji }) {
+                let name = trips[message.tripId]?.participant(forUser: user)?.displayName ?? "Someone"
+                list.append(ChatReaction(emoji: emoji, userId: user, displayName: name))
+            }
+        } else {
+            list.removeAll { $0.userId == user && $0.emoji == emoji }
+        }
+        chatReactions[messageID] = list
+    }
+
+    private func withReactions(_ message: ChatMessage) -> ChatMessage {
+        var copy = message
+        copy.reactions = chatReactions[message.id] ?? []
+        return copy
+    }
+
+    func listPhotos(_ tripID: TripID, for user: UserID) throws -> [TripPhoto] {
+        try gate()
+        try require(user, tripID)
+        return tripPhotos.values.map(\.0).filter { $0.tripId == tripID }
+            .sorted { ($0.takenAt ?? $0.createdAt ?? .distantPast, $0.id.sortKey) < ($1.takenAt ?? $1.createdAt ?? .distantPast, $1.id.sortKey) }
+    }
+
+    func uploadPhoto(_ photo: TripPhoto, data: Data, by user: UserID) throws -> TripPhoto {
+        try gate()
+        try require(user, photo.tripId)
+        if let existing = tripPhotos[photo.id] {
+            guard existing.0.tripId == photo.tripId, existing.0.uploaderId == user else { throw AppError.conflict(code: "photo_id_conflict", currentRevision: nil) }
+            return existing.0
+        }
+        guard !data.isEmpty, data.count <= TripPhoto.maxBytes, (1...10_000).contains(photo.width), (1...10_000).contains(photo.height) else {
+            throw AppError.validation(code: "invalid_photo", message: nil)
+        }
+        var stored = photo
+        stored.uploaderId = user
+        stored.createdAt = clock()
+        stored.byteSize = data.count
+        tripPhotos[photo.id] = (stored, data)
+        return stored
+    }
+
+    func photoData(_ photo: TripPhoto, for user: UserID) throws -> Data {
+        try gate()
+        guard let stored = tripPhotos[photo.id] else { throw AppError.notFound }
+        try require(user, stored.0.tripId)
+        return stored.1
     }
 }
