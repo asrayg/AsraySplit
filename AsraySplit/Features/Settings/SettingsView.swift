@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var currency: CurrencyCode = .usd
     @State private var preferences = NotificationPreferences()
     @State private var loadedPreferences = false
+    @AppStorage(PlanReminders.enabledKey) private var planReminders = true
     @State private var exportURL: URL?
     @State private var exporting = false
     @State private var confirmSignOut = false
@@ -64,9 +65,17 @@ struct SettingsView: View {
                         Toggle("Payments recorded", isOn: $preferences.settlements)
                         Toggle("People joining or leaving", isOn: $preferences.membership)
                         Toggle("Receipt scans finished", isOn: $preferences.receiptScans)
+                        Toggle("Plan changes", isOn: $preferences.planUpdates)
                         Toggle("Show amounts on lock screen", isOn: $preferences.showDetailsOnLockScreen)
                     }
                     Toggle("Daily “log today’s spending” reminder", isOn: $preferences.dailyReminder)
+                    Toggle("Plan reminders (today’s plan, up next)", isOn: $planReminders)
+                        .onChange(of: planReminders) { _, on in
+                            Task {
+                                if on, app.env.notifications.authorization == .notDetermined { await app.env.notifications.requestPermission() }
+                                await app.refreshAllPlanReminders()
+                            }
+                        }
                     Toggle("Email me settle-up reminders", isOn: $preferences.emailReminders)
                     if app.env.notifications.authorization == .denied {
                         Button("Notifications are off in Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }

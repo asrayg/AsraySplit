@@ -10,6 +10,9 @@ struct ItineraryView: View {
     @State private var loadError: String?
     @State private var showImport = false
     @State private var showEditor = false
+    @State private var ideaTarget: IdeaTarget?
+
+    struct IdeaTarget: Identifiable { let idea: PlanIdea; let day: ItineraryDay; var id: String { day.id.uuidString + idea.id } }
 
     var body: some View {
         Group {
@@ -31,7 +34,14 @@ struct ItineraryView: View {
             if let itinerary, !itinerary.days.isEmpty {
                 List {
                     ForEach(itinerary.days) { day in
-                        Section { ForEach(day.items) { ItineraryItemRow(item: $0) } } header: { ItineraryDayHeader(day: day) }
+                        Section {
+                            ForEach(day.items) { ItineraryItemRow(item: $0) }
+                            if canEdit(trip), day.date != nil {
+                                PlanIdeaChips(day: day, tripName: trip.name) { ideaTarget = IdeaTarget(idea: $0, day: day) }
+                                    .listRowBackground(Color.clear)
+                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            }
+                        } header: { ItineraryDayHeader(day: day) }
                     }
                     sourceSection(itinerary)
                 }
@@ -69,11 +79,14 @@ struct ItineraryView: View {
             }
         }
         .sheet(isPresented: $showImport) {
-            ItineraryImportView(trip: trip, existing: itinerary ?? .empty(trip.id)) { itinerary = $0 }
+            ItineraryImportView(trip: trip, existing: itinerary ?? .empty(trip.id), backend: app.env.backend) { saved in itinerary = saved; Task { await app.refreshPlanReminders(tripID: trip.id, itinerary: saved) } }
+        }
+        .sheet(item: $ideaTarget) { target in
+            PlanIdeaSheet(idea: target.idea, day: target.day, trip: trip) { item in await add(item, to: target.day.id) }
         }
         .sheet(isPresented: $showEditor) {
             if let itinerary {
-                ItineraryManualEditView(trip: trip, existing: itinerary) { self.itinerary = $0 }
+                ItineraryManualEditView(trip: trip, existing: itinerary) { saved in self.itinerary = saved; Task { await app.refreshPlanReminders(tripID: trip.id, itinerary: saved) } }
             }
         }
     }
@@ -95,10 +108,31 @@ struct ItineraryView: View {
         }
     }
 
+    /// Adds one stop to a day (from a suggestion), in time order, with a fresh revision check.
+    private func add(_ item: ItineraryItem, to dayID: UUID) async -> Bool {
+        guard let current = itinerary, let index = current.days.firstIndex(where: { $0.id == dayID }) else { return false }
+        var days = current.days
+        days[index].items = ItineraryValidator.merge([ItineraryDay(id: dayID, date: days[index].date, title: nil, items: [item])],
+                                                     into: [days[index]]).days.first?.items ?? days[index].items + [item]
+        do {
+            let saved = try await app.env.backend.itinerary.saveItinerary(ItinerarySave(tripID: tripID, days: days, source: nil), expectedRevision: current.revision)
+            itinerary = saved
+            app.show(Toast(message: String(localized: "Added to the plan"), style: .success))
+            await app.refreshPlanReminders(tripID: tripID, itinerary: saved)
+            return true
+        } catch {
+            app.report(error)
+            await load()
+            return false
+        }
+    }
+
     private func load() async {
         do {
-            itinerary = try await app.env.backend.itinerary.fetchItinerary(tripID: tripID)
+            let loaded = try await app.env.backend.itinerary.fetchItinerary(tripID: tripID)
+            itinerary = loaded
             loadError = nil
+            await app.refreshPlanReminders(tripID: tripID, itinerary: loaded)
         } catch {
             if itinerary == nil { loadError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
         }

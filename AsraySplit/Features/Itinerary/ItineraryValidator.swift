@@ -49,8 +49,11 @@ enum ItineraryValidator {
             }
             day.items = day.items.compactMap { item in
                 guard let title = clean(item.title, ItineraryLimits.maxTitle) else { return nil }
+                let place = clean(item.place, ItineraryLimits.maxPlace)
+                let coordinate = place != nil && item.hasCoordinate && (-90...90).contains(item.latitude!) && (-180...180).contains(item.longitude!)
                 return ItineraryItem(id: item.id, time: clean(item.time, ItineraryLimits.maxTime), title: title,
-                                     place: clean(item.place, ItineraryLimits.maxPlace), notes: clean(item.notes, ItineraryLimits.maxNotes, multiline: true))
+                                     place: place, notes: clean(item.notes, ItineraryLimits.maxNotes, multiline: true),
+                                     latitude: coordinate ? item.latitude : nil, longitude: coordinate ? item.longitude : nil)
             }
             guard !day.items.isEmpty || day.title != nil else { continue }
 
@@ -93,6 +96,75 @@ enum ItineraryValidator {
             }
         }
         return sorted(result)
+    }
+
+    struct MergeSummary: Equatable {
+        var added = 0
+        var updated = 0
+        var unchanged = 0
+    }
+
+    /// "Merge with current plan": re-importing an updated doc updates the stops it already has instead of
+    /// duplicating them. An imported item matches an existing one on the same day with the same title
+    /// (ignoring case and accents), or the same time and a title that contains the other. Matches keep their
+    /// id, title and map pin (unless the place changed) and take the import's time, place and notes when it has them.
+    /// Nothing already in the plan is removed. New items go in time order when both have a readable time.
+    static func merge(_ imported: [ItineraryDay], into existing: [ItineraryDay]) -> (days: [ItineraryDay], summary: MergeSummary) {
+        var result = existing
+        var summary = MergeSummary()
+        for day in imported {
+            guard let index = day.date.flatMap({ date in result.firstIndex { $0.date == date } })
+                    ?? (day.date == nil ? result.firstIndex { $0.date == nil && $0.title != nil && key($0.title) == key(day.title) } : nil) else {
+                result.append(day)
+                summary.added += day.items.count
+                continue
+            }
+            if result[index].title == nil { result[index].title = day.title }
+            var claimed = Set<UUID>()
+            for item in day.items {
+                if let match = result[index].items.firstIndex(where: { !claimed.contains($0.id) && same($0, item) }) {
+                    claimed.insert(result[index].items[match].id)
+                    var current = result[index].items[match]
+                    let before = current
+                    // The title stays as it is in the app: it may have been reworded there on purpose.
+                    if let time = item.time { current.time = time }
+                    if let place = item.place, key(place) != key(current.place) {
+                        current.place = place
+                        current.latitude = item.latitude
+                        current.longitude = item.longitude
+                    }
+                    if let notes = item.notes { current.notes = notes }
+                    result[index].items[match] = current
+                    if current == before { summary.unchanged += 1 } else { summary.updated += 1 }
+                } else {
+                    insert(item, into: &result[index].items)
+                    claimed.insert(item.id)
+                    summary.added += 1
+                }
+            }
+        }
+        return (sorted(result), summary)
+    }
+
+    private static func same(_ a: ItineraryItem, _ b: ItineraryItem) -> Bool {
+        let ta = key(a.title), tb = key(b.title)
+        if ta == tb { return true }
+        guard let x = a.time.flatMap(ItineraryClock.minutes), let y = b.time.flatMap(ItineraryClock.minutes), x == y else { return false }
+        return !ta.isEmpty && !tb.isEmpty && (ta.contains(tb) || tb.contains(ta))
+    }
+
+    private static func insert(_ item: ItineraryItem, into items: inout [ItineraryItem]) {
+        if let minutes = item.time.flatMap(ItineraryClock.minutes),
+           let at = items.firstIndex(where: { other in other.time.flatMap(ItineraryClock.minutes).map { $0 > minutes } ?? false }) {
+            items.insert(item, at: at)
+        } else {
+            items.append(item)
+        }
+    }
+
+    private static func key(_ text: String?) -> String {
+        (text ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .filter { $0.isLetter || $0.isNumber }
     }
 
     private static func clean(_ text: String?, _ limit: Int, multiline: Bool = false) -> String? {

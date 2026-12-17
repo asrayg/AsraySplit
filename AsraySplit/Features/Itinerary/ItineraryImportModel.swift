@@ -6,11 +6,15 @@ import UniformTypeIdentifiers
 @Observable
 final class ItineraryImportModel {
     enum Step: Equatable { case choose, working(String), review }
-    enum SaveMode { case append, replace }
+    enum SaveMode { case merge, replace }
+    /// Who organized the text: Apple Intelligence on this iPhone, AsraySplit's cloud reader, or the basic reader.
+    enum Reader: Equatable { case basic, onDevice, cloud }
 
     let tripID: TripID
     let tripStart: Date?
     let tripEnd: Date?
+    var tripName = ""
+    var timezone = TimeZone.current.identifier
     var step: Step = .choose
     var link = ""
     var pastedText = ""
@@ -18,17 +22,26 @@ final class ItineraryImportModel {
     var days: [ItineraryDay] = []
     var warnings: [String] = []
     private(set) var source: ItinerarySave.Source?
-    private(set) var usedAI = false
+    private(set) var reader: Reader = .basic
+    var usedAI: Bool { reader != .basic }
 
     /// Injected so tests can run without Apple Intelligence.
     var structureWithAI: @Sendable (String, Date?, Date?) async -> [ItineraryDay]? = { text, start, end in
         await OnDeviceItineraryAI.structure(text: text, tripStart: start, tripEnd: end)
     }
+    /// The cloud reader, used only when this iPhone's model can't help (no Apple Intelligence, or the text is
+    /// too long for it). Nil in demo mode and tests.
+    var structureInCloud: (@Sendable (String) async -> [ItineraryDay]?)?
+    /// Finds map pins for places before saving. Nil skips it (unit tests).
+    var locatePlaces: (@Sendable ([ItineraryDay]) async -> [ItineraryDay])?
+    private(set) var lastMerge: ItineraryValidator.MergeSummary?
 
     init(trip: Trip) {
         tripID = trip.id
         tripStart = trip.startDate
         tripEnd = trip.endDate
+        tripName = trip.name
+        timezone = trip.timezone
     }
 
     init(tripID: TripID, tripStart: Date?, tripEnd: Date?) {
@@ -90,7 +103,7 @@ final class ItineraryImportModel {
             guard result.0.itemCount > 0 else { throw ItineraryImportError.nothingFound }
             days = result.0.days
             warnings = result.0.warnings
-            usedAI = result.1
+            reader = result.1
             self.source = source
             step = .review
         } catch {
@@ -99,24 +112,41 @@ final class ItineraryImportModel {
         }
     }
 
-    /// Runs the on-device model when available and the heuristic parser always; keeps the AI result
-    /// only if it found at least most of what the heuristic did (it must never drop plans silently).
-    func structure(_ text: String) async -> (ItineraryValidator.Result, Bool) {
+    /// Runs the on-device model first, then (only if that gave nothing usable) the cloud reader, and the
+    /// heuristic parser always. An AI result is kept only if it found at least most of what the heuristic
+    /// did: it must never drop plans silently.
+    func structure(_ text: String) async -> (ItineraryValidator.Result, Reader) {
         let heuristic = ItineraryValidator.validate(ItineraryTextParser(tripStart: tripStart, tripEnd: tripEnd).parse(text), tripStart: tripStart, tripEnd: tripEnd)
-        if let generated = await structureWithAI(text, tripStart, tripEnd) {
+        func acceptable(_ generated: [ItineraryDay]?) -> ItineraryValidator.Result? {
+            guard let generated else { return nil }
             let ai = ItineraryValidator.validate(generated, tripStart: tripStart, tripEnd: tripEnd)
-            if ai.itemCount > 0, ai.itemCount * 10 >= heuristic.itemCount * 7 { return (ai, true) }
+            return ai.itemCount > 0 && ai.itemCount * 10 >= heuristic.itemCount * 7 ? ai : nil
         }
-        return (heuristic, false)
+        if let ai = acceptable(await structureWithAI(text, tripStart, tripEnd)) { return (ai, .onDevice) }
+        if let cloud = structureInCloud, let ai = acceptable(await cloud(text)) { return (ai, .cloud) }
+        return (heuristic, .basic)
     }
 
     // MARK: Save
 
     var reviewedItemCount: Int { days.reduce(0) { $0 + $1.items.count } }
 
+    /// What merging would do, for the save dialog ("3 new, 2 updated").
+    func mergePreview(into existing: TripItinerary) -> ItineraryValidator.MergeSummary {
+        ItineraryValidator.merge(ItineraryValidator.validate(days, tripStart: nil, tripEnd: nil).days, into: existing.days).summary
+    }
+
     func save(_ mode: SaveMode, existing: TripItinerary, service: any ItineraryService) async throws -> TripItinerary {
-        let merged = mode == .append ? ItineraryValidator.append(days, to: existing.days) : days
-        let checked = ItineraryValidator.validate(merged, tripStart: nil, tripEnd: nil)
-        return try await service.saveItinerary(ItinerarySave(tripID: tripID, days: checked.days, source: source), expectedRevision: existing.revision)
+        let reviewed = ItineraryValidator.validate(days, tripStart: nil, tripEnd: nil).days
+        var merged = reviewed
+        lastMerge = nil
+        if mode == .merge {
+            let result = ItineraryValidator.merge(reviewed, into: existing.days)
+            merged = result.days
+            lastMerge = result.summary
+        }
+        var checked = ItineraryValidator.validate(merged, tripStart: nil, tripEnd: nil).days
+        if let locatePlaces { checked = await locatePlaces(checked) }
+        return try await service.saveItinerary(ItinerarySave(tripID: tripID, days: checked, source: source), expectedRevision: existing.revision)
     }
 }

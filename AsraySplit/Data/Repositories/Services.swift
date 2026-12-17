@@ -149,6 +149,8 @@ struct NotificationPreferences: Codable, Equatable, Sendable {
     var settlements = true
     var membership = true
     var receiptScans = true
+    /// "Maya updated the plan" pushes.
+    var planUpdates = true
     var dailyReminder = false
     var showDetailsOnLockScreen = false
     var quietHoursStart: String?
@@ -167,6 +169,7 @@ struct NotificationPreferences: Codable, Equatable, Sendable {
         settlements = try container.decodeIfPresent(Bool.self, forKey: .settlements) ?? defaults.settlements
         membership = try container.decodeIfPresent(Bool.self, forKey: .membership) ?? defaults.membership
         receiptScans = try container.decodeIfPresent(Bool.self, forKey: .receiptScans) ?? defaults.receiptScans
+        planUpdates = try container.decodeIfPresent(Bool.self, forKey: .planUpdates) ?? defaults.planUpdates
         dailyReminder = try container.decodeIfPresent(Bool.self, forKey: .dailyReminder) ?? defaults.dailyReminder
         showDetailsOnLockScreen = try container.decodeIfPresent(Bool.self, forKey: .showDetailsOnLockScreen) ?? defaults.showDetailsOnLockScreen
         quietHoursStart = try container.decodeIfPresent(String.self, forKey: .quietHoursStart)
@@ -230,6 +233,9 @@ protocol ItineraryService: Sendable {
     func fetchItinerary(tripID: TripID) async throws -> TripItinerary
     /// Replaces the whole itinerary (owners/admins). Fails with `revision_conflict` if it changed.
     func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary
+    /// Organizes itinerary text with AsraySplit's cloud AI (editors only, metered). The result is untrusted:
+    /// it goes through `ItineraryValidator` and the review screen like any other import.
+    func parseItinerary(tripID: TripID, text: String) async throws -> [ItineraryDay]
 }
 
 protocol AlarmService: Sendable {

@@ -9,7 +9,9 @@ struct TripPlace: Identifiable, Hashable, Sendable {
     let latitude: Double
     let longitude: Double
     var day: String? = nil
-    var id: String { name }
+    /// The plan item this pin came from, when it came from a saved plan.
+    var detail: String? = nil
+    var id: String { name + "|" + (day ?? "") }
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitude, longitude: longitude) }
 
     var symbol: String {
@@ -65,4 +67,37 @@ extension TripPlace {
         TripPlace(name: "Atabey", kind: .food, latitude: 18.45873, longitude: -66.07694),
         TripPlace(name: "Verde Mesa", kind: .food, latitude: 18.46407, longitude: -66.11699),
     ]
+}
+
+extension TripPlace {
+    /// Pins for a saved plan: every item with a found place, labeled by its day ("Fri 18").
+    static func fromPlan(_ days: [ItineraryDay]) -> [TripPlace] {
+        var seen = Set<String>()
+        var out: [TripPlace] = []
+        for day in days {
+            let label = day.day.map { $0.formatted(Date.FormatStyle(timeZone: TimeZone(identifier: "UTC")!).weekday(.abbreviated).day()) }
+            for item in day.items {
+                guard let lat = item.latitude, let lng = item.longitude, let place = item.place else { continue }
+                let pin = TripPlace(name: place, kind: kind(for: item), latitude: lat, longitude: lng, day: label,
+                                    detail: [item.time, item.title].compactMap { $0 }.joined(separator: " · "))
+                if seen.insert(pin.id).inserted { out.append(pin) }
+            }
+        }
+        return out
+    }
+
+    /// A best guess from the words in a plan item, for the pin's icon.
+    static func kind(for item: ItineraryItem) -> Kind {
+        let text = [item.title, item.place ?? ""].joined(separator: " ").lowercased()
+        func has(_ words: [String]) -> Bool { words.contains { text.contains($0) } }
+        if has(["airport", "flight", "lands", "depart", "terminal"]) { return .airport }
+        if has(["hotel", "airbnb", "check-in", "check in", "hostel", "apartment", "villa", "stay"]) { return .stay }
+        if has(["boat", "ferry", "cruise", "harbor", "harbour", "marina"]) { return .boat }
+        if has(["beach", "praia", "playa"]) { return .beach }
+        if has([" bar", "bar ", "drinks", "cocktail", "pub", "club", "rooftop", "wine"]) { return .bar }
+        if has(["breakfast", "brunch", "lunch", "dinner", "restaurant", "café", "cafe", "coffee", "bakery", "pastéis", "food", "eat", "taberna", "market"]) { return .food }
+        if has(["hike", "trail", "park", "falls", "garden", "forest", "viewpoint", "miradouro", "mountain"]) { return .nature }
+        if has(["car rental", "rental car", "pick up the car"]) { return .car }
+        return .sight
+    }
 }

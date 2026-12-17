@@ -145,6 +145,9 @@ final class PhoneLink: TripService, LedgerService, ChatService, PhotoService, It
     func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary {
         try await call { try await inner.saveItinerary(save, expectedRevision: expectedRevision) }
     }
+    func parseItinerary(tripID: TripID, text: String) async throws -> [ItineraryDay] {
+        try await call { try await inner.parseItinerary(tripID: tripID, text: text) }
+    }
 
     // RealtimeService: scripted runs sync explicitly, so no push channel.
     func changes(tripID: TripID) -> AsyncStream<Void> { AsyncStream { _ in } }

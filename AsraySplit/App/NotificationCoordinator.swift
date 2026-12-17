@@ -82,7 +82,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: trip.timezone) ?? .current
             var day = max(calendar.startOfDay(for: start), calendar.startOfDay(for: now))
-            while day <= end, scheduled < 40 { // iOS keeps at most 64 pending requests; alarms use up to 20.
+            while day <= end, scheduled < 16 { // iOS keeps at most 64 pending requests: alarms ≤20, plan reminders ≤24.
                 var components = calendar.dateComponents([.year, .month, .day], from: day)
                 components.hour = 20
                 components.timeZone = calendar.timeZone
@@ -179,7 +179,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
                     return
                 }
                 if let kind { self.onOpenKind?(kind) }
-                if let link, !["chat_message", "announcement", "chat_reaction", "photos_added"].contains(kind ?? "") { self.onOpen?(link) }
+                if let link, !["chat_message", "announcement", "chat_reaction", "photos_added", "itinerary_updated", "plan_reminder"].contains(kind ?? "") { self.onOpen?(link) }
             }
             completionHandler()
         }

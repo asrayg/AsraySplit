@@ -23,8 +23,16 @@ struct TripMapView: View {
     private var location: LocationSharing { app.env.location }
     private static let days = ["All", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"]
 
-    /// Planned places exist only for the built-in crew trip.
-    private var hasPlaces: Bool { BuildFlavor.isCrew && tripID == CrewMember.tripID }
+    /// The built-in crew trip has its own hand-placed spots and area shortcuts.
+    private var isCrewTrip: Bool { BuildFlavor.isCrew && tripID == CrewMember.tripID }
+    /// Pins from the trip's plan (places found when the plan was saved).
+    @State private var planPlaces: [TripPlace] = []
+    private var hasPlaces: Bool { isCrewTrip || !planPlaces.isEmpty }
+    private var dayLabels: [String] {
+        if isCrewTrip { return Self.days }
+        var seen = Set<String>()
+        return ["All"] + planPlaces.compactMap(\.day).filter { seen.insert($0).inserted }
+    }
 
     init(tripID: TripID, placeSearch: (any PlaceSearching)? = nil) {
         self.tripID = tripID
@@ -37,9 +45,12 @@ struct TripMapView: View {
     }
 
     private var places: [TripPlace] {
-        guard hasPlaces else { return [] }
-        guard dayFilter != "All" else { return TripPlace.puertoRico }
-        return TripPlace.puertoRico.filter { $0.kind == .stay || $0.kind == .car || ($0.day?.contains(dayFilter) ?? false) }
+        if isCrewTrip {
+            guard dayFilter != "All" else { return TripPlace.puertoRico }
+            return TripPlace.puertoRico.filter { $0.kind == .stay || $0.kind == .car || ($0.day?.contains(dayFilter) ?? false) }
+        }
+        guard dayFilter != "All" else { return planPlaces }
+        return planPlaces.filter { $0.kind == .stay || $0.day == dayFilter }
     }
 
     var body: some View {
@@ -63,7 +74,7 @@ struct TripMapView: View {
         .safeAreaInset(edge: .bottom) { bottomPanel }
         .navigationTitle("Map")
         .toolbar {
-            if hasPlaces { ToolbarItem(placement: .topBarTrailing) { areaMenu } }
+            if isCrewTrip { ToolbarItem(placement: .topBarTrailing) { areaMenu } }
         }
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: selectedResultID) { _, id in
@@ -107,6 +118,7 @@ struct TripMapView: View {
                         .background(Self.color(place.kind), in: Circle())
                         .overlay(Circle().stroke(.white, lineWidth: selected == place ? 3 : 1.5))
                         .foregroundStyle(.white)
+                        .accessibilityIdentifier("planPin")
                         .onTapGesture {
                             selected = place
                             search.clear()
@@ -163,7 +175,7 @@ struct TripMapView: View {
     private var dayChips: some View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    ForEach(Self.days, id: \.self) { day in
+                    ForEach(dayLabels, id: \.self) { day in
                         Button(day) { dayFilter = day; selected = nil }
                             .font(.caption.bold())
                             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -182,7 +194,8 @@ struct TripMapView: View {
                         Image(systemName: selected.symbol).foregroundStyle(Self.color(selected.kind))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(selected.name).font(.subheadline.bold())
-                            if let day = selected.day { Text(day).font(.caption).foregroundStyle(.secondary) }
+                            let subtitle = [selected.day, selected.detail].compactMap { $0 }.joined(separator: " · ")
+                            if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                         }
                         Spacer()
                         Button { if let url = selected.mapsURL { openURL(url) } } label: { Label("Go", systemImage: "arrow.triangle.turn.up.right.circle.fill") }
@@ -208,10 +221,22 @@ struct TripMapView: View {
 
     /// Before anyone shares a location, open on the trip's city (from its name or time zone) instead of a continent.
     private func centerOnTripArea() async {
-        guard !hasPlaces, let trip = app.env.store.trip(tripID) else { return }
+        guard !isCrewTrip, let trip = app.env.store.trip(tripID) else { return }
+        await loadPlan()
+        if !planPlaces.isEmpty {
+            // Frame the plan's pins rather than guessing the city from the trip's name.
+            if location.friends.isEmpty { withAnimation { camera = .automatic } }
+            return
+        }
         guard let region = await TripArea.region(name: trip.name, timezone: trip.timezone) else { return }
         guard location.friends.isEmpty else { return }
         withAnimation { camera = .region(region) }
+    }
+
+    private func loadPlan() async {
+        guard let plan = try? await app.env.backend.itinerary.fetchItinerary(tripID: tripID) else { return }
+        planPlaces = TripPlace.fromPlan(plan.days)
+        if !dayLabels.contains(dayFilter) { dayFilter = "All" }
     }
 
     private var areaMenu: some View {
