@@ -41,11 +41,11 @@ secret = "env(APPLE_SIGNIN_SECRET)"
 # Email templates (kept here so production matches the repo; applied with the Management API / `supabase config push`).
 # Each email carries an 8-digit code (works on any device) plus the PKCE link (works only on the phone that asked).
 [auth.email.template.confirmation]
-subject = "Confirm your email address"
+subject = "Your AsraySplit code"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]
-subject = "Reset your password"
+subject = "Reset your AsraySplit password"
 content_path = "./supabase/templates/recovery.html"
 
 # Magic-link and other auth emails are sent through Resend's SMTP relay from your domain.
