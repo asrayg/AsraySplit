@@ -198,7 +198,7 @@ final class ExpenseEditorModel {
 
     /// The server's tag rule: `^[a-z0-9][a-z0-9_-]{0,31}$`. Accents are folded ("Café" → "cafe"), spaces become "-",
     /// anything else is dropped; nil when nothing usable is left (e.g. "東京"), so a queued expense never fails on it.
-    static func normalizedTag(_ raw: String) -> String? {
+    nonisolated static func normalizedTag(_ raw: String) -> String? {
         let folded = raw.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()
             .trimmingCharacters(in: .whitespacesAndNewlines)

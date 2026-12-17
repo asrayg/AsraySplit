@@ -448,10 +448,11 @@ class Fuzzer:
     def op_create_expense(self, t, phones, actor):
         p = self.expense_payload(t)
         err = self.need(t, actor, "member", False)
-        if err is None and self.base_of(t, p) == 0:
-            err = "invalid_amount"
+        # The server normalizes (and rejects bad) tags before write_expense validates the amount.
         if err is None:
             err = self.tag_error(p)
+        if err is None and self.base_of(t, p) == 0:
+            err = "invalid_amount"
         r = self.expect("create_expense", lambda: phones[actor].one("select public.create_expense(%s, %s)", (t.id, json.dumps(p))),
                         err is None, err)
         if r:
@@ -486,10 +487,11 @@ class Fuzzer:
             err = "expense_deleted"
         if err is None and stale:
             err = "revision_conflict"
-        if err is None and self.base_of(t, p) == 0:
-            err = "invalid_amount"
+        # The server normalizes (and rejects bad) tags before write_expense validates the amount.
         if err is None:
             err = self.tag_error(p)
+        if err is None and self.base_of(t, p) == 0:
+            err = "invalid_amount"
         rev = e.revision - 1 if stale else e.revision
         r = self.expect("update_expense_stale" if stale else "update_expense",
                         lambda: phones[actor].one("select public.update_expense(%s, %s, %s)", (e.id, rev, json.dumps(p))),
