@@ -61,7 +61,7 @@ struct ExpenseEditorView: View {
                     }
                     .accessibilityLabel(Text("Currency \(model.currency.rawValue)"))
                     MoneyField(title: "0", minorUnits: $model.amountMinor, currency: model.currency, allowNegative: true,
-                               font: .system(size: 34, weight: .bold, design: .rounded))
+                               font: .system(size: 34, weight: .bold))
                         .accessibilityIdentifier("expenseAmount")
                 }
                 if model.needsRate { rateRow(model) }

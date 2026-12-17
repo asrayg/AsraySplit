@@ -40,7 +40,7 @@ struct ExpenseDetailView: View {
                     Image(systemName: expense.category.icon).font(.largeTitle).foregroundStyle(Color.brand)
                         .frame(width: 70, height: 70).background(Color.brand.opacity(0.12), in: Circle()).accessibilityHidden(true)
                     Text(expense.title).font(.title2.bold()).multilineTextAlignment(.center)
-                    Text(expense.original.formatted()).font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
+                    Text(expense.original.formatted()).font(.system(.largeTitle).bold().monospacedDigit())
                     if expense.isForeignCurrency {
                         Text("\(expense.base.formatted()) at 1 \(expense.originalCurrency.rawValue) = \(NSDecimalNumber(decimal: expense.exchangeRate).stringValue) \(expense.baseCurrency.rawValue)")
                             .font(.footnote).foregroundStyle(.secondary)
