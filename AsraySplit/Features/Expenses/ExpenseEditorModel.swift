@@ -192,10 +192,22 @@ final class ExpenseEditorModel {
     }
 
     func addTag(_ raw: String) {
-        let tag = raw.lowercased().trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "-")
-            .filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
-        guard !tag.isEmpty, tag.count <= 32, !tags.contains(tag), tags.count < 20 else { return }
+        guard let tag = Self.normalizedTag(raw), !tags.contains(tag), tags.count < 20 else { return }
         tags.append(tag)
+    }
+
+    /// The server's tag rule: `^[a-z0-9][a-z0-9_-]{0,31}$`. Accents are folded ("Café" → "cafe"), spaces become "-",
+    /// anything else is dropped; nil when nothing usable is left (e.g. "東京"), so a queued expense never fails on it.
+    static func normalizedTag(_ raw: String) -> String? {
+        let folded = raw.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: "-")
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+        var tag = String(folded.filter { allowed.contains($0) })
+        while let first = tag.first, first == "-" || first == "_" { tag.removeFirst() }
+        tag = String(tag.prefix(32))
+        return tag.isEmpty ? nil : tag
     }
 
     func loadRate(using service: any ExchangeRateService) async {
