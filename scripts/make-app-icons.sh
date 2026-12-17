@@ -1,17 +1,26 @@
 #!/bin/sh
 # Regenerates every app icon and its Settings → App icon preview.
-# Ticket icons come from scripts/make-ticket-icon.py; "Classic" is the earlier split-coin from make-app-icon.swift.
-# The crew build's photo icon (AppIcon-Crew) is a photo, not generated, so it isn't touched.
+# The cat-with-a-mimosa icons are drawn in scripts/icons/cat_mimosa.py and rendered with headless Chrome.
+# "Classic" is the earlier coral ticket (scripts/make-ticket-icon.py). The crew build's photo icon (AppIcon-Crew)
+# is a photo, not generated, so it isn't touched.
 set -eu
 cd "$(dirname "$0")/.."
 A=AsraySplit/Resources/Assets.xcassets
+CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+T=$(mktemp -d)
+python3 scripts/icons/cat_mimosa.py "$T"
+render() { # svg-name appiconset file preview-name
+  "$CHROME" --headless=new --disable-gpu --hide-scrollbars --window-size=1024,1024 --screenshot="$T/$1.png" "file://$T/$1.svg" 2>/dev/null
+  python3 -c "from PIL import Image; Image.open('$T/$1.png').convert('RGB').save('$A/$2.appiconset/$3')"
+  preview "$2" "$3" "$4"
+}
 preview() { sips -Z 240 "$A/$1.appiconset/$2" --out "$A/IconPreview-$3.imageset/IconPreview-$3.png" >/dev/null; }
-ticket() { python3 scripts/make-ticket-icon.py "$A/$2.appiconset/$3" "$1"; preview "$2" "$3" "$4"; }
-ticket coral AppIcon AppIcon-1024.png Default
-ticket ocean AppIcon-Ocean AppIcon-Ocean-1024.png Ocean
-ticket forest AppIcon-Forest AppIcon-Forest-1024.png Forest
-ticket midnight AppIcon-Midnight AppIcon-Midnight-1024.png Midnight
-swift scripts/make-app-icon.swift "$A/AppIcon-Classic.appiconset/AppIcon-Classic-1024.png" default
+render midnight AppIcon AppIcon-1024.png Default
+render brunch AppIcon-Brunch AppIcon-Brunch-1024.png Brunch
+render sunset AppIcon-Sunset AppIcon-Sunset-1024.png Sunset
+render line AppIcon-Line AppIcon-Line-1024.png Line
+python3 scripts/make-ticket-icon.py "$A/AppIcon-Classic.appiconset/AppIcon-Classic-1024.png" coral
 preview AppIcon-Classic AppIcon-Classic-1024.png Classic
 python3 scripts/make-launch-icon.py
+rm -rf "$T"
 echo "Icons regenerated."

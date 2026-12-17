@@ -3,13 +3,15 @@ import UIKit
 
 /// The home-screen icons people can pick. Each alternate needs an `AppIcon-<Name>.appiconset` (listed in
 /// `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in project.yml) and an `IconPreview-<Name>` image for the picker.
-/// Regenerate the artwork with `swift scripts/make-app-icon.swift <out.png> <style>`.
+/// Regenerate the artwork with `sh scripts/make-app-icons.sh`.
 enum AppIconChoice: String, CaseIterable, Identifiable {
+    /// The midnight cat with a mimosa.
     case standard = "Default"
+    case brunch = "Brunch"
+    case sunset = "Sunset"
+    case line = "Line"
+    /// The earlier coral ticket icon.
     case classic = "Classic"
-    case forest = "Forest"
-    case ocean = "Ocean"
-    case midnight = "Midnight"
 
     var id: String { rawValue }
 
