@@ -72,6 +72,7 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
         case .validationFailed, ErrorCode(rawValue: "email_address_invalid"): return .validation(code: "invalid_email", message: nil)
         case .overEmailSendRateLimit, .overRequestRateLimit: return .rateLimited(message: nil)
         case .signupDisabled: return .validation(code: "signup_disabled", message: nil)
+        case .otpExpired, ErrorCode(rawValue: "otp_disabled"): return .validation(code: "otp_expired", message: nil)
         default:
             if case .api = error { return .server(message: error.message) }
             return .notAuthenticated
@@ -159,6 +160,16 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
 
     func updatePassword(_ newPassword: String) async throws {
         try await call { _ = try await client.auth.update(user: UserAttributes(password: newPassword)) }
+    }
+
+    func verifyEmailCode(_ code: String, email: String, purpose: EmailCodePurpose) async throws {
+        try await call {
+            _ = try await client.auth.verifyOTP(email: email, token: code, type: purpose == .signUp ? .signup : .recovery)
+        }
+    }
+
+    func resendConfirmation(to email: String) async throws {
+        try await call { try await client.auth.resend(email: email, type: .signup, emailRedirectTo: redirectURL) }
     }
 
     /// Reset emails come back here so the app knows to ask for a new password (PKCE codes don't say why they

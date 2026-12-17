@@ -84,16 +84,16 @@ struct TripsHomeView: View {
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .alert("Join a trip", isPresented: $showJoin) {
-            TextField("Code, e.g. ABCD-EFGH", text: $joinCode).textInputAutocapitalization(.characters)
+            TextField("Code or invite link", text: $joinCode).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) { joinCode = "" }
             Button("Continue") {
-                let code = joinCode.trimmingCharacters(in: .whitespaces)
+                let entry = joinCode.trimmingCharacters(in: .whitespacesAndNewlines)
                 joinCode = ""
-                if DeepLink.isValidSecret(code) { app.sheet = .join(secret: code) }
+                if let secret = Self.inviteSecret(from: entry, inviteHost: app.env.config.inviteHost) { app.sheet = .join(secret: secret) }
                 else { app.show(Toast(message: String(localized: "That code doesn’t look right."), style: .warning)) }
             }
         } message: {
-            Text("Enter the 8-character code a trip member shared with you.")
+            Text("Enter the 8-character code, or paste the invite link a trip member shared with you.")
         }
     }
 }
@@ -131,5 +131,14 @@ struct TripRow: View {
         if let start = trip.startDate, let end = trip.endDate { parts.append("\(start.shortDay) – \(end.shortDay)") }
         if trip.isArchived { parts.append(String(localized: "Archived")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+extension TripsHomeView {
+    /// A short code as typed, or the secret inside a pasted invite link (https://<host>/join/<token>).
+    nonisolated static func inviteSecret(from entry: String, inviteHost: String) -> String? {
+        if let url = URL(string: entry), url.scheme != nil,
+           case .join(let secret)? = DeepLink.parse(url, inviteHost: inviteHost) { return secret }
+        return DeepLink.isValidSecret(entry) ? entry : nil
     }
 }

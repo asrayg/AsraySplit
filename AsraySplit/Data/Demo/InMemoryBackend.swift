@@ -123,6 +123,30 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
         return true
     }
 
+    /// The code every in-memory confirmation and reset email "contains" (UI tests type it).
+    static let testEmailCode = "12345678"
+
+    /// Like Supabase: a confirmation code works until used; a reset code only after a reset was requested, once.
+    func verifyEmailCode(_ code: String, email: String, purpose: EmailCodePurpose) async throws {
+        guard accountsEnabled else { await signInDemo(); return }
+        let key = Self.key(email)
+        let userID: UserID = try withAccounts { accounts in
+            guard var account = accounts[key], code == Self.testEmailCode,
+                  purpose == .signUp ? !account.confirmed : account.resetPending else {
+                throw AppError.validation(code: "otp_expired", message: nil)
+            }
+            if purpose == .signUp { account.confirmed = true } else { account.resetPending = false }
+            accounts[key] = account
+            return account.userID
+        }
+        setState(.signedIn(userID, email: key))
+    }
+
+    func resendConfirmation(to email: String) async throws {
+        guard accountsEnabled else { return }
+        guard PasswordRules.isPlausibleEmail(Self.key(email)) else { throw AppError.validation(code: "invalid_email", message: nil) }
+    }
+
     func signOut() async throws { setState(.signedOut) }
 
     private func withAccounts<T>(_ body: (inout [String: Account]) throws -> T) rethrows -> T {

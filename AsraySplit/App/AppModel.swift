@@ -73,7 +73,26 @@ final class AppModel {
     let eggs = EasterEggs()
     var store: TripStore { env.store }
     private var authTask: Task<Void, Never>?
-    private var pendingLink: DeepLink?
+    /// A link that arrived before the app was ready (signed out, still loading). An invite is also saved, so it
+    /// survives creating an account, confirming the email and the app being closed in between.
+    private var pendingLink: DeepLink? {
+        didSet {
+            if case .join(let secret) = pendingLink {
+                UserDefaults.standard.set(["secret": secret, "at": Date().timeIntervalSince1970], forKey: Self.pendingInviteKey)
+            } else if pendingLink == nil {
+                UserDefaults.standard.removeObject(forKey: Self.pendingInviteKey)
+            }
+        }
+    }
+    static let pendingInviteKey = "pendingInvite"
+
+    /// A saved invite from an earlier launch, if it's less than a week old.
+    private static func savedInvite() -> DeepLink? {
+        guard let saved = UserDefaults.standard.dictionary(forKey: pendingInviteKey),
+              let secret = saved["secret"] as? String, let at = saved["at"] as? TimeInterval,
+              Date().timeIntervalSince1970 - at < 7 * 86_400, DeepLink.isValidSecret(secret) else { return nil }
+        return .join(secret: secret)
+    }
     /// Set while a crew sign-in is in flight so the profile is filled without the setup form.
     private var pendingCrew: CrewMember?
 
@@ -146,7 +165,7 @@ final class AppModel {
             if let preferences = try? await env.backend.account.fetchNotificationPreferences() {
                 await env.notifications.scheduleDailyReminders(for: env.store.activeTrips, enabled: preferences.dailyReminder)
             }
-            if let link = pendingLink { pendingLink = nil; open(link) }
+            if let link = pendingLink ?? Self.savedInvite() { pendingLink = nil; open(link) }
             processSharedInbox()
         }
     }

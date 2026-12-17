@@ -20,6 +20,8 @@ enum SignUpOutcome: Equatable, Sendable {
     case confirmEmail
 }
 
+enum EmailCodePurpose: Sendable { case signUp, passwordReset }
+
 protocol AuthService: AnyObject, Sendable {
     func currentState() async -> AuthState
     func stateChanges() -> AsyncStream<AuthState>
@@ -30,6 +32,11 @@ protocol AuthService: AnyObject, Sendable {
     /// Emails a link that signs the user in and then asks for a new password.
     func sendPasswordReset(to email: String) async throws
     func updatePassword(_ newPassword: String) async throws
+    /// Checks the one-time code from a confirmation or reset email and signs the user in. Works on any device,
+    /// unlike the email's link, which only completes on the phone that asked for it (PKCE).
+    func verifyEmailCode(_ code: String, email: String, purpose: EmailCodePurpose) async throws
+    /// Sends the sign-up confirmation email again.
+    func resendConfirmation(to email: String) async throws
     /// Passwordless, email-less account for the fixed trip crew (TestFlight build).
     func signInAnonymously() async throws
     /// Completes a magic-link sign-in. Returns false when the URL is not an auth callback.
