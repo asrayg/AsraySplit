@@ -487,7 +487,8 @@ actor LocalStore: ModelActor {
 
     func operation(forEntity id: UUID) throws -> OutboxOperation? {
         let scope = storeScope
-        var descriptor = FetchDescriptor<OutboxRecord>(predicate: #Predicate { $0.scope == scope && $0.entityID == id })
+        var descriptor = FetchDescriptor<OutboxRecord>(predicate: #Predicate { $0.scope == scope && $0.entityID == id },
+                                                       sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         descriptor.fetchLimit = 1
         return try modelContext.fetch(descriptor).first?.operation
     }
@@ -498,7 +499,9 @@ actor LocalStore: ModelActor {
     func enqueue(_ operation: OutboxOperation) throws -> OutboxCoalescer.Resolution {
         let scope = storeScope
         let entity = operation.entityID
-        var descriptor = FetchDescriptor<OutboxRecord>(predicate: #Predicate { $0.scope == scope && $0.entityID == entity })
+        // The newest operation for the entity is the one a new change merges with.
+        var descriptor = FetchDescriptor<OutboxRecord>(predicate: #Predicate { $0.scope == scope && $0.entityID == entity },
+                                                       sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         descriptor.fetchLimit = 1
         let existingRecord = try modelContext.fetch(descriptor).first
         let resolution = OutboxCoalescer.merge(existing: existingRecord?.operation, new: operation)
