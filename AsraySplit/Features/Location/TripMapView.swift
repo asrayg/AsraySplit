@@ -1,7 +1,9 @@
 import MapKit
 import SwiftUI
 
-/// Where everyone on the trip is (for those sharing). The crew trip also shows its planned places.
+/// Where everyone on the trip is (for those sharing), plus finding food and things to do: search or pick a chip,
+/// tap a result, or press and hold anywhere for what's there and what's popular nearby. The crew trip also shows
+/// its planned places.
 @MainActor
 struct TripMapView: View {
     let tripID: TripID
@@ -11,6 +13,12 @@ struct TripMapView: View {
     @State private var selected: TripPlace?
     @State private var dayFilter = "All"
     @Environment(\.openURL) private var openURL
+    @State private var search: PlaceSearchModel
+    @State private var selectedResultID: String?
+    @State private var placeSheet: PlaceSheetTarget?
+    @State private var droppedPin: CLLocationCoordinate2D?
+    @State private var showList = false
+    @State private var pendingExpense: ExpensePrefill?
 
     private var location: LocationSharing { app.env.location }
     private static let days = ["All", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"]
@@ -18,8 +26,9 @@ struct TripMapView: View {
     /// Planned places exist only for the built-in crew trip.
     private var hasPlaces: Bool { BuildFlavor.isCrew && tripID == CrewMember.tripID }
 
-    init(tripID: TripID) {
+    init(tripID: TripID, placeSearch: (any PlaceSearching)? = nil) {
         self.tripID = tripID
+        _search = State(initialValue: PlaceSearchModel(service: placeSearch ?? PlaceSearchFactory.make()))
         let crew = BuildFlavor.isCrew && tripID == CrewMember.tripID
         _camera = State(initialValue: crew
             ? .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 18.4590, longitude: -66.0965),
@@ -34,7 +43,62 @@ struct TripMapView: View {
     }
 
     var body: some View {
-        Map(position: $camera) {
+        MapReader { proxy in
+            map
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.5)
+                        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                        .onEnded { value in
+                            guard case .second(true, let drag?) = value, let coordinate = proxy.convert(drag.location, from: .local) else { return }
+                            pressed(coordinate)
+                        }
+                )
+        }
+        .safeAreaInset(edge: .top) {
+            VStack(spacing: 0) {
+                PlaceSearchBar(model: search)
+                if hasPlaces { dayChips }
+            }
+        }
+        .safeAreaInset(edge: .bottom) { bottomPanel }
+        .navigationTitle("Map")
+        .toolbar {
+            if hasPlaces { ToolbarItem(placement: .topBarTrailing) { areaMenu } }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: selectedResultID) { _, id in
+            guard let id, let place = search.results.first(where: { $0.id == id }) else { return }
+            open(place)
+            selectedResultID = nil
+        }
+        .sheet(item: $placeSheet, onDismiss: {
+            droppedPin = nil
+            if let prefill = pendingExpense {
+                pendingExpense = nil
+                app.sheet = .addExpensePrefilled(tripID, prefill)
+            }
+        }) { target in
+            PlaceDetailSheet(target: target, tripID: tripID, service: search.service, origin: search.origin) { pendingExpense = $0 }
+        }
+        .sheet(isPresented: $showList) {
+            PlaceListSheet(model: search) { place in
+                Task { try? await Task.sleep(for: .milliseconds(450)); open(place) }
+            }
+        }
+        .task { location.tripID = tripID; location.resume() }
+        .task { await centerOnTripArea() }
+        .task { await location.watchFriends() }
+        .task {
+            // Realtime can drop; also re-pull everyone's last position every 20 s while the map is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                await location.refreshFriends()
+            }
+        }
+    }
+
+    private var map: some View {
+        Map(position: $camera, selection: $selectedResultID) {
             ForEach(places) { place in
                 Annotation(place.name, coordinate: place.coordinate) {
                     Image(systemName: place.symbol)
@@ -45,6 +109,7 @@ struct TripMapView: View {
                         .foregroundStyle(.white)
                         .onTapGesture {
                             selected = place
+                            search.clear()
                             if place.kind == .stay, app.eggs.tap("airbnb", needed: 5) {
                                 app.eggs.trigger(.airbnb, "🏠 1364 Calle Estrella. Home sweet Airbnb.", rain: ["🏠", "🌴", "🛏️"])
                             }
@@ -63,28 +128,36 @@ struct TripMapView: View {
                     }
                 }
             }
+            ForEach(search.results) { place in
+                Marker(place.name, systemImage: place.category?.symbol ?? "mappin", coordinate: place.coordinate)
+                    .tint(PlaceIcon.color(place.category))
+                    .tag(place.id)
+            }
+            if let droppedPin {
+                Marker("Dropped pin", systemImage: "mappin", coordinate: droppedPin).tint(.red)
+            }
             UserAnnotation()
         }
         .mapControls { MapUserLocationButton(); MapCompass() }
-        .safeAreaInset(edge: .top) {
-            if hasPlaces { dayChips }
+        .onMapCameraChange(frequency: .onEnd) { context in
+            let first = search.region == nil
+            search.region = context.region
+            search.origin = location.lastFix
+            if first, search.isActive { search.schedule(immediately: true) }
         }
-        .safeAreaInset(edge: .bottom) { bottomPanel }
-        .navigationTitle("Map")
-        .toolbar {
-            if hasPlaces { ToolbarItem(placement: .topBarTrailing) { areaMenu } }
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .task { location.tripID = tripID; location.resume() }
-        .task { await centerOnTripArea() }
-        .task { await location.watchFriends() }
-        .task {
-            // Realtime can drop; also re-pull everyone's last position every 20 s while the map is open.
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(20))
-                await location.refreshFriends()
-            }
-        }
+        .accessibilityIdentifier("tripMap")
+    }
+
+    private func pressed(_ coordinate: CLLocationCoordinate2D) {
+        guard placeSheet == nil else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        droppedPin = coordinate
+        placeSheet = .pressed(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+
+    private func open(_ place: PlaceResult) {
+        withAnimation { camera = .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: 900, longitudinalMeters: 900)) }
+        placeSheet = .place(place)
     }
 
     private var dayChips: some View {
@@ -118,7 +191,13 @@ struct TripMapView: View {
                     }
                     Divider()
                 }
-                crewRow
+                if search.isActive {
+                    PlaceResultsStrip(model: search, onSelect: open, onList: { showList = true },
+                                      onSearchArea: { search.schedule(immediately: true) })
+                    Divider()
+                } else {
+                    crewRow
+                }
                 Toggle("Share my location", isOn: Binding(get: { location.isSharing }, set: { location.setSharing($0) }))
                     .font(.subheadline.weight(.semibold))
             }

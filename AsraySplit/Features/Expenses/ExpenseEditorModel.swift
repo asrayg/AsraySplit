@@ -43,6 +43,13 @@ final class ExpenseEditorModel {
     private let expenseID: ExpenseID
     private let idempotencyKey: UUID
 
+    /// Fills in a new expense from a place on the map.
+    func apply(_ prefill: ExpensePrefill) {
+        title = prefill.title
+        merchant = prefill.merchant
+        category = prefill.category
+    }
+
     init(trip: Trip, editing: Expense? = nil, duplicating: Expense? = nil, defaults: DefaultSplit? = nil, me: ParticipantID?, now: Date = .now) {
         self.trip = trip
         self.editing = editing

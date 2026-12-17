@@ -22,6 +22,8 @@ enum SheetRoute: Identifiable, Equatable {
     case join(secret: String)
     case createTrip
     case addExpense(TripID)
+    /// New expense with the description, merchant and category filled in (e.g. "Split a bill here" on the map).
+    case addExpensePrefilled(TripID, ExpensePrefill)
     case scanReceipt(TripID?)
     /// Opens the review for a scan job already started (e.g. an item shared from another app).
     case reviewScan(TripID, jobID: UUID)
@@ -32,6 +34,7 @@ enum SheetRoute: Identifiable, Equatable {
         case .join(let secret): "join-\(secret)"
         case .createTrip: "create-trip"
         case .addExpense(let trip): "add-\(trip)"
+        case .addExpensePrefilled(let trip, let prefill): "add-\(trip)-\(prefill.title)"
         case .scanReceipt(let trip): "scan-\(trip?.uuidString ?? "")"
         case .reviewScan(let trip, let job): "review-\(trip)-\(job)"
         case .settleUp(let trip, let transfer): "settle-\(trip)-\(transfer?.id ?? "")"
