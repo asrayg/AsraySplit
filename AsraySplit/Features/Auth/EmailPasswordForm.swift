@@ -32,12 +32,13 @@ struct EmailPasswordForm: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("Account", selection: $mode) {
+            // Only a tap on the picker clears the notice: after signing up the form switches to "Sign in" itself and
+            // the "confirm your email" notice must stay visible.
+            Picker("Account", selection: Binding(get: { mode }, set: { mode = $0; notice = nil })) {
                 ForEach(Mode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("authMode")
-            .onChange(of: mode) { notice = nil }
 
             TextField("Email address", text: $email)
                 .textContentType(.username)
@@ -51,7 +52,7 @@ struct EmailPasswordForm: View {
                 .accessibilityIdentifier("emailField")
 
             SecureField(mode == .signIn ? "Password" : "Create a password", text: $password)
-                .textContentType(mode == .signIn ? .password : .newPassword)
+                .textContentType(mode == .signIn ? .password : PasswordRules.newPasswordContentType)
                 .submitLabel(.go)
                 .focused($focus, equals: .password)
                 .onSubmit { if canSubmit { Task { await submit() } } }
@@ -140,6 +141,7 @@ struct NewPasswordView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var saving = false
+    @State private var error: AppError?
 
     var body: some View {
         NavigationStack {
@@ -150,13 +152,14 @@ struct NewPasswordView: View {
                         TextField("Email", text: .constant(email)).textContentType(.username).disabled(true)
                     }
                     SecureField("New password", text: $password)
-                        .textContentType(.newPassword)
+                        .textContentType(PasswordRules.newPasswordContentType)
                         .accessibilityIdentifier("newPasswordField")
                 } footer: {
                     if !password.isEmpty, let problem = PasswordRules.problem(password) { Text(problem) }
                 }
             }
             .screenBackground()
+            .errorAlert($error)
             .navigationTitle("New password")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -176,13 +179,20 @@ struct NewPasswordView: View {
             try await app.env.backend.auth.updatePassword(password)
             app.show(Toast(message: String(localized: "Password updated"), style: .success))
             dismiss()
-        } catch { app.report(error) }
+        } catch let failure {
+            if failure.asAppError != .cancelled { error = failure.asAppError }
+        }
     }
 }
 
 /// Client-side checks that mirror the project's Auth password policy (8+ characters, letters and digits).
 enum PasswordRules {
     static let minimumLength = 8
+
+    /// `.newPassword` lets iOS suggest a strong password. UI tests (`-uiTestingAuth`) can't type through that
+    /// suggestion, so they get a plain field; everyone else gets the suggestion.
+    static let newPasswordContentType: UITextContentType? =
+        ProcessInfo.processInfo.arguments.contains("-uiTestingAuth") ? nil : .newPassword
 
     /// A short explanation of what's missing, or nil when the password is acceptable.
     static func problem(_ password: String) -> String? {

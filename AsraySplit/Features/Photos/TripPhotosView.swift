@@ -66,7 +66,7 @@ struct TripPhotosView: View {
     @State private var selecting = false
     @State private var selection: Set<UUID> = []
     @State private var saving = false
-    @State private var savingFiltered = false
+    @State private var editingSelection: EditBatch?
     @AppStorage("photos.sort") private var sort: PhotoSort = .recentlyAdded
 
     private var album: TripPhotoStore { app.env.photos }
@@ -151,23 +151,19 @@ struct TripPhotosView: View {
                     Button(selection.count == photos.count ? "Deselect all" : "Select all") {
                         selection = selection.count == photos.count ? [] : Set(photos.map(\.id))
                     }
-                    .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
                     Spacer()
-                    if album.filtersAvailable {
-                        Button { Task { await save(photos.filter { selection.contains($0.id) }, filtered: true) } } label: {
-                            Group {
-                                if savingFiltered { ProgressView() } else { Label("With filter \(album.filterStrength.letter)", systemImage: "wand.and.stars") }
-                            }
-                            .font(.headline)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(selection.isEmpty || saving)
-                        .accessibilityLabel(Text(selection.isEmpty ? "Save with filter" : "Save \(selection.count) with filter at \(album.filterStrength.rawValue) percent"))
+                    Button { editingSelection = EditBatch(photos: photos.filter { selection.contains($0.id) }) } label: {
+                        Label("Edit", systemImage: "slider.horizontal.3").font(.headline)
                     }
+                    .buttonStyle(.bordered)
+                    .disabled(selection.isEmpty || saving)
+                    .accessibilityLabel(Text(selection.isEmpty ? "Edit and save" : "Edit and save \(selection.count) photos"))
+                    .accessibilityIdentifier("editSelection")
                     Button { Task { await save(photos.filter { selection.contains($0.id) }) } } label: {
                         Group {
-                            if saving && !savingFiltered { ProgressView() } else {
-                                Label(selection.isEmpty ? "Save to Photos" : "Save \(selection.count) to Photos", systemImage: "square.and.arrow.down")
+                            if saving { ProgressView() } else {
+                                Label(selection.isEmpty ? "Save" : "Save \(selection.count)", systemImage: "square.and.arrow.down")
                             }
                         }
                         .font(.headline)
@@ -194,19 +190,40 @@ struct TripPhotosView: View {
         .fullScreenCover(item: $viewing) { photo in
             PhotoViewer(photos: photos, start: photo)
         }
+        .fullScreenCover(item: $editingSelection, onDismiss: {
+            selecting = false
+            selection = []
+        }) { batch in
+            PhotoEditorView(photos: batch.photos)
+        }
+        .task { await seedUITestPhotosIfNeeded() }
         // Backfill filter previews for photos added before previews existed (no-op when turned off).
         .task(id: photos.count) { album.ensurePreviews(photos.map(\.id)) }
+    }
+
+    /// UI tests (`-uiTestingPhotos`): two generated photos so the viewer and editor can be tested without the picker.
+    private func seedUITestPhotosIfNeeded() async {
+        guard ProcessInfo.processInfo.arguments.contains("-uiTestingPhotos"), album.photos(for: tripID).isEmpty else { return }
+        let datas = [UIColor.systemTeal, UIColor.systemOrange].map { color in
+            UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 900), format: {
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f
+            }()).jpegData(withCompressionQuality: 0.9) { ctx in
+                color.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1200, height: 900))
+                UIColor.white.setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: 420, y: 270, width: 360, height: 360))
+                UIColor.black.withAlphaComponent(0.3).setFill(); ctx.fill(CGRect(x: 0, y: 700, width: 1200, height: 200))
+            }
+        }
+        _ = await album.add(datas, tripID: tripID)
     }
 
     private func toggle(_ id: UUID) {
         if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
     }
 
-    private func save(_ photos: [TripPhoto], filtered: Bool = false) async {
+    private func save(_ photos: [TripPhoto]) async {
         saving = true
-        savingFiltered = filtered
-        defer { saving = false; savingFiltered = false }
-        await saveTripPhotosToLibrary(photos, app: app, filtered: filtered)
+        defer { saving = false }
+        await saveTripPhotosToLibrary(photos, app: app)
         if selecting { selecting = false; selection = [] }
     }
 
@@ -302,11 +319,11 @@ struct PhotoViewer: View {
     @State private var current: UUID
     @State private var dragY: CGFloat = 0
     @State private var zoomed = false
-    @State private var showFilter = false
     @State private var working = false
     @State private var sharing: SharedFile?
     /// Filtered render handed to the share sheet; deleted when the sheet closes.
     @State private var sharedTemporary: URL?
+    @State private var editing: TripPhoto?
 
     init(photos: [TripPhoto], start: TripPhoto) {
         self.photos = photos
@@ -322,8 +339,7 @@ struct PhotoViewer: View {
             Color.black.opacity(1 - min(0.7, Double(abs(dragY)) / 500)).ignoresSafeArea()
             TabView(selection: $current) {
                 ForEach(photos) { item in
-                    PhotoZoomView(url: app.env.photos.fileURL(item.id), overlayURL: overlayURL(item.id),
-                                  overlayOpacity: album.filterStrength.fraction, zoomed: $zoomed, dragY: $dragY) { dismiss() }
+                    PhotoZoomView(url: app.env.photos.fileURL(item.id), zoomed: $zoomed, dragY: $dragY) { dismiss() }
                         .tag(item.id)
                 }
             }
@@ -332,29 +348,30 @@ struct PhotoViewer: View {
             .offset(y: dragY)
 
             VStack {
-                HStack {
+                HStack(spacing: 18) {
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 30)) }
                         .accessibilityLabel(Text("Close"))
-                    Spacer()
-                    if album.filtersAvailable {
-                        Button { showFilter.toggle() } label: {
-                            Image(systemName: showFilter ? "wand.and.stars.inverse" : "wand.and.stars").font(.system(size: 24))
-                        }
-                        .accessibilityLabel(Text(showFilter ? "Turn filter off" : "Turn filter on"))
+                    Spacer(minLength: 16)
+                    // Filters, adjustments and crop live in the editor.
+                    Button { editing = photo } label: {
+                        Text("Edit").font(.headline)
+                            .padding(.horizontal, 14).frame(minHeight: 36)
+                            .background(.white.opacity(0.2), in: Capsule())
+                            .frame(minHeight: 44)
                     }
+                    .accessibilityLabel(Text("Edit"))
+                    .accessibilityIdentifier("photoEdit")
                     if working {
                         ProgressView().tint(.white).frame(width: 52)
                     } else {
-                        // Filter on: the full-resolution, full-detail filtered photo (this look, this strength). Never the
-                        // unfiltered one, even if the preview isn't ready yet.
                         Button { Task { await savePhoto() } } label: {
                             Image(systemName: "square.and.arrow.down").font(.system(size: 24))
                         }
-                        .accessibilityLabel(Text(showFilter ? "Save with filter" : "Save to Photos"))
+                        .accessibilityLabel(Text("Save to Photos"))
                         Button { Task { await sharePhoto() } } label: {
                             Image(systemName: "square.and.arrow.up").font(.system(size: 24))
                         }
-                        .accessibilityLabel(Text(showFilter ? "Share with filter" : "Share"))
+                        .accessibilityLabel(Text("Share"))
                     }
                     if photo.uploaderId != app.authState.userID {
                         Menu {
@@ -367,7 +384,6 @@ struct PhotoViewer: View {
                 }
                 .foregroundStyle(.white).padding(.horizontal, 16).padding(.top, 8)
                 Spacer()
-                if showFilter { strengthPicker.padding(.bottom, 10) }
                 HStack(spacing: 8) {
                     Text(initials(of: photo.uploaderName)).font(.caption.bold()).frame(width: 26, height: 26).background(Color.brand, in: Circle())
                     Text("\(photo.uploaderName)\(photo.takenAt.map { " · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")")
@@ -380,15 +396,14 @@ struct PhotoViewer: View {
         }
         .background(ClearBackground())
         .statusBarHidden()
-        // Filter on: make sure the photo on screen has its preview (even with automatic previews off).
-        .task(id: showFilter ? current : nil) {
-            if showFilter { await album.makePreviewNow(current) }
-        }
         .sheet(item: $sharing, onDismiss: {
             if let file = sharedTemporary { try? FileManager.default.removeItem(at: file) }
             sharedTemporary = nil
         }) { file in
             ActivitySheet(items: [file.url])
+        }
+        .fullScreenCover(item: $editing) { photo in
+            PhotoEditorView(photos: [photo])
         }
     }
 
@@ -397,53 +412,11 @@ struct PhotoViewer: View {
     private func savePhoto() async {
         working = true
         defer { working = false }
-        await saveTripPhotosToLibrary([photo], app: app, filtered: showFilter)
+        await saveTripPhotosToLibrary([photo], app: app)
     }
 
     private func sharePhoto() async {
-        guard showFilter else {
-            sharing = SharedFile(url: url)
-            return
-        }
-        working = true
-        defer { working = false }
-        if let file = await album.filteredFileForSaving(photo) {
-            sharedTemporary = file.url
-            sharing = SharedFile(url: file.url)
-        } else {
-            app.show(Toast(message: String(localized: "Couldn't apply the filter."), style: .warning))
-        }
-    }
-
-    /// The filtered preview, faded over the original at the chosen strength (A 50%, B 75%, C 100%).
-    private func overlayURL(_ id: UUID) -> URL? {
-        showFilter && album.hasPreview(id) ? album.previewFileURL(id) : nil
-    }
-
-    private var strengthPicker: some View {
-        VStack(spacing: 6) {
-            if let name = album.filterName(for: current) {
-                Label("Auto: \(name)", systemImage: "sparkles").font(.caption.weight(.semibold))
-            }
-            HStack(spacing: 8) {
-                ForEach(FilterStrength.allCases) { strength in
-                    let selected = album.filterStrength == strength
-                    Button { album.setFilterStrength(strength) } label: {
-                        Text("\(strength.letter) · \(strength.rawValue)%")
-                            .font(.subheadline.weight(selected ? .bold : .regular))
-                            .frame(minWidth: 72, minHeight: 44)
-                            .foregroundStyle(selected ? Color.black : Color.white)
-                            .background(selected ? Color.white : Color.white.opacity(0.18), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Filter \(strength.letter), \(strength.rawValue) percent"))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(10)
-        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        sharing = SharedFile(url: url)
     }
 }
 
@@ -586,6 +559,12 @@ private struct PhotoZoomView: UIViewRepresentable {
             gesture === dismissPan && other is UIPinchGestureRecognizer
         }
     }
+}
+
+/// Photos opened in the editor together.
+struct EditBatch: Identifiable {
+    let id = UUID()
+    let photos: [TripPhoto]
 }
 
 /// A file handed to the share sheet.

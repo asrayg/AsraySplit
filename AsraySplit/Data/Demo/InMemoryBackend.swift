@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Client-side adapter that talks to an `InMemoryServer` as one signed-in user. Two adapters over the
@@ -8,6 +9,12 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     private var state: AuthState
     private var continuations: [UUID: AsyncStream<AuthState>.Continuation] = [:]
     private let displayName: String
+
+    /// Email + password accounts that behave like Supabase Auth (confirmation, wrong password, reset links).
+    /// Off by default, so the demo button and previews are unchanged; UI tests turn it on with `-uiTestingAuth`.
+    var accountsEnabled = false
+    private struct Account { let userID: UserID; var passwordHash: String; var confirmed: Bool; var resetPending: Bool }
+    private var accounts: [String: Account] = [:]
 
     init(server: InMemoryServer, userID: UserID?, displayName: String = "You") {
         self.server = server
@@ -51,12 +58,80 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws { await signInDemo() }
     func sendMagicLink(to email: String) async throws { await signInDemo() }
     func signInAnonymously() async throws { await signInDemo() }
-    func signUp(email: String, password: String) async throws -> SignUpOutcome { await signInDemo(); return .signedIn }
-    func signIn(email: String, password: String) async throws { await signInDemo() }
-    func sendPasswordReset(to email: String) async throws {}
-    func updatePassword(_ newPassword: String) async throws {}
-    func handleAuthCallback(_ url: URL) async throws -> Bool { false }
+    func signUp(email: String, password: String) async throws -> SignUpOutcome {
+        guard accountsEnabled else { await signInDemo(); return .signedIn }
+        let key = Self.key(email)
+        guard PasswordRules.isPlausibleEmail(key) else { throw AppError.validation(code: "invalid_email", message: nil) }
+        guard PasswordRules.problem(password) == nil else { throw AppError.validation(code: "weak_password", message: nil) }
+        let userID: UserID = try withAccounts { accounts in
+            guard accounts[key] == nil else { throw AppError.validation(code: "email_exists", message: nil) }
+            let id = UUID()
+            accounts[key] = Account(userID: id, passwordHash: Self.hash(password), confirmed: false, resetPending: false)
+            return id
+        }
+        await server.ensureProfile(userID, name: "")
+        return .confirmEmail
+    }
+
+    func signIn(email: String, password: String) async throws {
+        guard accountsEnabled else { await signInDemo(); return }
+        let key = Self.key(email)
+        guard let account = withAccounts({ $0[key] }), account.passwordHash == Self.hash(password) else {
+            throw AppError.validation(code: "invalid_credentials", message: nil)
+        }
+        guard account.confirmed else { throw AppError.validation(code: "email_not_confirmed", message: nil) }
+        setState(.signedIn(account.userID, email: key))
+    }
+
+    /// Like Supabase, an unknown address still "succeeds" so the form can't be used to find accounts.
+    func sendPasswordReset(to email: String) async throws {
+        guard accountsEnabled else { return }
+        let key = Self.key(email)
+        guard PasswordRules.isPlausibleEmail(key) else { throw AppError.validation(code: "invalid_email", message: nil) }
+        withAccounts { $0[key]?.resetPending = true }
+    }
+
+    func updatePassword(_ newPassword: String) async throws {
+        guard accountsEnabled else { return }
+        guard case .signedIn(_, let email?) = await currentState() else { throw AppError.notAuthenticated }
+        guard PasswordRules.problem(newPassword) == nil else { throw AppError.validation(code: "weak_password", message: nil) }
+        try withAccounts { accounts in
+            guard var account = accounts[email] else { throw AppError.notAuthenticated }
+            guard account.passwordHash != Self.hash(newPassword) else { throw AppError.validation(code: "same_password", message: nil) }
+            account.passwordHash = Self.hash(newPassword)
+            accounts[email] = account
+        }
+    }
+
+    /// `asraysplit://auth-callback/confirm?email=…` confirms a new account; `…/reset?email=…` opens a requested reset.
+    /// Both sign the user in, like the links in Supabase's emails.
+    func handleAuthCallback(_ url: URL) async throws -> Bool {
+        guard accountsEnabled,
+              let email = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "email" })?.value
+        else { return false }
+        let key = Self.key(email)
+        let reset = url.path == "/reset"
+        let userID: UserID = try withAccounts { accounts in
+            guard var account = accounts[key], !reset || account.resetPending else {
+                throw AppError.validation(code: "link_expired", message: nil)
+            }
+            if reset { account.resetPending = false } else { account.confirmed = true }
+            accounts[key] = account
+            return account.userID
+        }
+        setState(.signedIn(userID, email: key))
+        return true
+    }
+
     func signOut() async throws { setState(.signedOut) }
+
+    private func withAccounts<T>(_ body: (inout [String: Account]) throws -> T) rethrows -> T {
+        lock.lock(); defer { lock.unlock() }
+        return try body(&accounts)
+    }
+
+    private static func key(_ email: String) -> String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    private static func hash(_ password: String) -> String { SHA256.hash(data: Data(password.utf8)).map { String(format: "%02x", $0) }.joined() }
 
     func signInDemo(userID: UserID = DemoData.demoUserID) async {
         await server.ensureProfile(userID, name: displayName)
@@ -152,7 +227,9 @@ final class InMemoryBackend: AuthService, TripService, LedgerService, ReceiptSer
     func unregisterDevice(token: String) async throws { try await server.unregisterDevice(token, user()) }
     func exportData() async throws -> Data { try await server.export(for: user()) }
     func deleteAccount(appleAuthorizationCode: String?) async throws {
-        try await server.deleteAccount(user())
+        let id = try user()
+        try await server.deleteAccount(id)
+        withAccounts { accounts in accounts = accounts.filter { $0.value.userID != id } }
         setState(.signedOut)
     }
 

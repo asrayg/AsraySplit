@@ -7,6 +7,9 @@ struct SignInView: View {
     @Environment(AppModel.self) private var app
     @State private var nonce = ""
 
+    /// Real accounts: Supabase, or the in-memory accounts used by the sign-in UI tests.
+    private var supportsAccounts: Bool { app.env.backend.kind == .supabase || app.env.demoBackend?.accountsEnabled == true }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
@@ -30,9 +33,9 @@ struct SignInView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
                         Text("or").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 2)
-                        EmailPasswordForm()
                     }
-                    if app.env.demoBackend != nil {
+                    if supportsAccounts { EmailPasswordForm() }
+                    if app.env.demoBackend != nil, !supportsAccounts {
                         Button {
                             Task { await app.enterDemoMode() }
                         } label: {
@@ -154,27 +157,15 @@ struct ProfileSetupView: View {
     @State private var emoji = "🧳"
     @State private var currency: CurrencyCode = CurrencyCode(Locale.current.currency?.identifier ?? "USD") ?? .usd
     @State private var saving = false
-    private let emojis = ["🧳", "🌴", "🏔️", "🚲", "🎒", "🌮", "🎧", "⛵️"]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Your name", text: $name).textContentType(.name)
+                    TextField("Your name", text: $name).textContentType(.name).accessibilityIdentifier("profileName")
                 } header: { Text("What should friends call you?") } footer: { Text("Shown to people in trips you join.") }
                 Section("Avatar") {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(emojis, id: \.self) { value in
-                                Button(value) { emoji = value }
-                                    .font(.title)
-                                    .padding(8)
-                                    .background(emoji == value ? Color.brand.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 12))
-                                    .accessibilityLabel(Text("Avatar \(value)"))
-                                    .accessibilityAddTraits(emoji == value ? .isSelected : [])
-                            }
-                        }
-                    }
+                    AvatarPicker(selection: Binding(get: { emoji }, set: { emoji = $0 ?? emoji }))
                 }
                 Section("Home currency") {
                     CurrencyPicker(selection: $currency)
