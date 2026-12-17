@@ -13,17 +13,31 @@ final class ChatStore {
     private(set) var unsent: Set<UUID> = []
     /// Edits/deletes of my messages that the server hasn't confirmed yet (newest local version).
     private(set) var pendingChanges: [UUID: ChatMessage] = [:]
+    /// My messages the server refused for good (e.g. I was removed from the trip). Shown as "Not sent"; never retried.
+    private(set) var failed: Set<UUID> = []
+    /// Messages whose local edit/delete the server refused: the next server copy replaces the local one.
+    private var refused: Set<UUID> = []
+    /// When each message first reached this phone, by this phone's clock. Unread counts use it rather than the
+    /// sender's `sentAt`, so a sender whose clock is behind can't slip a message in "before" I last read the chat.
+    private(set) var arrivedAt: [UUID: Date] = [:]
     var userID: UserID?
     var displayName = ""
 
     private let service: any ChatService
     private let nearby: NearbyMesh?
     private let cacheURL: URL?
+    private let defaults: UserDefaults
+    private let now: () -> Date
 
-    init(service: any ChatService, nearby: NearbyMesh?, cacheURL: URL? = URL.applicationSupportDirectory.appending(path: "chat-cache.json")) {
+    init(service: any ChatService, nearby: NearbyMesh?, cacheURL: URL? = URL.applicationSupportDirectory.appending(path: "chat-cache.json"),
+         defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }) {
         self.service = service
         self.nearby = nearby
         self.cacheURL = cacheURL
+        self.defaults = defaults
+        self.now = now
+        lastRead = (defaults.dictionary(forKey: "chat.lastRead") as? [String: Double] ?? [:])
+            .reduce(into: [:]) { result, item in if let id = UUID(uuidString: item.key) { result[id] = Date(timeIntervalSince1970: item.value) } }
         loadCache()
         nearby?.onChat = { [weak self] message in self?.receiveNearby(message) }
         nearby?.onReaction = { [weak self] trip, id, reaction, on in self?.applyReaction(trip, id, reaction, on: on) }
@@ -37,27 +51,67 @@ final class ChatStore {
 
     // MARK: Unread
 
-    private(set) var lastRead: [TripID: Date] = (UserDefaults.standard.dictionary(forKey: "chat.lastRead") as? [String: Double] ?? [:])
-        .reduce(into: [:]) { result, item in if let id = UUID(uuidString: item.key) { result[id] = Date(timeIntervalSince1970: item.value) } }
+    private(set) var lastRead: [TripID: Date] = [:]
 
     func unreadCount(for tripID: TripID) -> Int {
         let since = lastRead[tripID] ?? .distantPast
-        return (byTrip[tripID] ?? [:]).values.filter { !isMine($0) && $0.deletedAt == nil && $0.sentAt > since }.count
+        return (byTrip[tripID] ?? [:]).values.filter { !isMine($0) && $0.deletedAt == nil && (arrivedAt[$0.id] ?? $0.sentAt) > since }.count
     }
 
     func markRead(_ tripID: TripID) {
-        lastRead[tripID] = Date()
-        UserDefaults.standard.set(lastRead.reduce(into: [String: Double]()) { $0[$1.key.uuidString] = $1.value.timeIntervalSince1970 }, forKey: "chat.lastRead")
+        lastRead[tripID] = now()
+        defaults.set(lastRead.reduce(into: [String: Double]()) { $0[$1.key.uuidString] = $1.value.timeIntervalSince1970 }, forKey: "chat.lastRead")
     }
 
     // MARK: Sending
 
+    /// Sends what the person typed. Text longer than the server allows goes out as several messages rather than
+    /// being cut off. Returns the last message sent.
     @discardableResult
     func send(_ text: String, tripID: TripID, announce: Bool = false, replyTo: UUID? = nil) async -> ChatMessage? {
-        let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatMessage.maxLength))
+        var last: ChatMessage?
+        let start = now()
+        for (index, part) in Self.parts(of: text).enumerated() {
+            // Pieces of one long message keep their order everywhere (messages sort by send time).
+            last = await sendOne(part, at: start.addingTimeInterval(Double(index) * 0.001), tripID: tripID, announce: announce,
+                                 replyTo: index == 0 ? replyTo : nil)
+        }
+        return last
+    }
+
+    /// Splits text into pieces the server accepts. The server counts Unicode scalars (Postgres `char_length`),
+    /// not the characters a person sees, so a message of 2,000 emoji can be several times over the limit.
+    /// Pieces break at the last space or newline when there is one.
+    static func parts(of text: String, limit: Int = ChatMessage.maxLength) -> [String] {
+        var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        var parts: [String] = []
+        while !rest.isEmpty {
+            var end = rest.startIndex
+            var scalars = 0
+            var lastBreak: String.Index?
+            while end < rest.endIndex {
+                let size = rest[end].unicodeScalars.count
+                if scalars + size > limit { break }
+                scalars += size
+                if rest[end].isWhitespace { lastBreak = end }
+                end = rest.index(after: end)
+            }
+            if end < rest.endIndex, let lastBreak, lastBreak > rest.startIndex { end = lastBreak }
+            if end == rest.startIndex { end = rest.index(after: end) } // a single character over the limit
+            let piece = rest[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !piece.isEmpty { parts.append(piece) }
+            rest = rest[end...].drop { $0.isWhitespace }
+        }
+        return parts
+    }
+
+    /// The longest prefix the server accepts.
+    static func clamp(_ text: String) -> String { parts(of: text).first ?? "" }
+
+    private func sendOne(_ body: String, at sentAt: Date, tripID: TripID, announce: Bool, replyTo: UUID?) async -> ChatMessage? {
         guard !body.isEmpty else { return nil }
         let message = ChatMessage(id: UUID(), tripId: tripID, senderId: userID, senderName: displayName.isEmpty ? "Me" : displayName,
-                                  body: body, sentAt: Date(), createdAt: nil, isAnnouncement: announce ? true : nil, replyTo: replyTo)
+                                  body: body, sentAt: sentAt, createdAt: nil, isAnnouncement: announce ? true : nil, replyTo: replyTo)
         insert(message)
         unsent.insert(message.id)
         saveCache()
@@ -100,7 +154,7 @@ final class ChatStore {
             do {
                 try await service.setReaction(messageID: id, emoji: parts[1], on: on)
                 if pendingReactions[key] == on { pendingReactions[key] = nil }
-            } catch let error as AppError where error == .notFound {
+            } catch let error as AppError where error == .notFound || Self.isPermanent(error) {
                 pendingReactions[key] = nil
             } catch {}
         }
@@ -110,11 +164,11 @@ final class ChatStore {
     // MARK: Editing
 
     func edit(_ message: ChatMessage, to text: String) async {
-        let body = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatMessage.maxLength))
+        let body = Self.clamp(text)
         guard isMine(message), !body.isEmpty, body != message.body else { return }
         var changed = byTrip[message.tripId]?[message.id] ?? message
         changed.body = body
-        changed.editedAt = Date()
+        changed.editedAt = now()
         await apply(changed)
     }
 
@@ -122,7 +176,7 @@ final class ChatStore {
         guard isMine(message) else { return }
         var changed = byTrip[message.tripId]?[message.id] ?? message
         changed.body = ""
-        changed.deletedAt = Date()
+        changed.deletedAt = now()
         await apply(changed)
     }
 
@@ -130,8 +184,16 @@ final class ChatStore {
         byTrip[changed.tripId, default: [:]][changed.id] = changed
         nearby?.broadcast(changed)
         if unsent.contains(changed.id) {
-            // Never reached the server: a delete just cancels the send; an edit goes out with the post.
-            if changed.deletedAt != nil { unsent.remove(changed.id) }
+            // An edit goes out with the post. A delete cancels the send — and, since an earlier try may have
+            // reached the server even though its reply was lost, also asks the server to delete it (a "not found"
+            // just means it never arrived).
+            if changed.deletedAt != nil {
+                unsent.remove(changed.id)
+                pendingChanges[changed.id] = changed
+            }
+        } else if failed.contains(changed.id) {
+            // Refused by the server for good ("Not sent"): deleting it only tidies this phone.
+            if changed.deletedAt != nil { failed.remove(changed.id) }
         } else {
             pendingChanges[changed.id] = changed
         }
@@ -144,9 +206,12 @@ final class ChatStore {
             do {
                 let stored = change.deletedAt != nil ? try await service.deleteMessage(id: id) : try await service.editMessage(id: id, body: change.body)
                 if pendingChanges[id]?.version == change.version { pendingChanges[id] = nil }
-                insert(stored)
-            } catch let error as AppError where error == .notFound {
+                insert(stored, fromServer: true)
+            } catch let error as AppError where error == .notFound || Self.isPermanent(error) {
+                // Gone, or I'm no longer allowed to change it (e.g. removed from the trip): stop retrying, and
+                // let the server's copy replace the change it refused so this phone doesn't drift from everyone else.
                 pendingChanges[id] = nil
+                refused.insert(id)
             } catch {
                 // Offline: retried on the next flush.
             }
@@ -159,7 +224,7 @@ final class ChatStore {
         await flush(tripID: tripID)
         do {
             let remote = try await service.listMessages(tripID: tripID)
-            remote.forEach(insert)
+            remote.forEach { insert($0, fromServer: true) }
             saveCache()
         } catch {
             Log.app.notice("Chat refresh failed: \(error.asAppError.title, privacy: .public)")
@@ -195,11 +260,28 @@ final class ChatStore {
             let stored = try await service.postMessage(message)
             unsent.remove(message.id)
             // Edited/deleted while the post was in flight: send that change next.
-            if let local = byTrip[message.tripId]?[message.id], local.version > stored.version { pendingChanges[message.id] = local }
-            insert(stored)
+            // (Compare content, not times: the server may have pulled a fast clock's send time back to its own.)
+            if let local = byTrip[message.tripId]?[message.id], local.body != stored.body || (local.deletedAt == nil) != (stored.deletedAt == nil) {
+                pendingChanges[message.id] = local
+            }
+            insert(stored, fromServer: true)
+            saveCache()
+        } catch let error as AppError where Self.isPermanent(error) {
+            // The server won't ever take it (removed from the trip, not allowed to announce, …): stop retrying and
+            // show it as not sent instead of a clock that never goes away.
+            unsent.remove(message.id)
+            failed.insert(message.id)
             saveCache()
         } catch {
             // Offline or server error: stays unsent and retries later. Nearby phones already have it.
+        }
+    }
+
+    /// Errors a retry can't fix.
+    static func isPermanent(_ error: AppError) -> Bool {
+        switch error {
+        case .notAuthorized, .validation, .conflict: true
+        default: false
         }
     }
 
@@ -210,17 +292,24 @@ final class ChatStore {
         // Only the sender may change a message; ignore edits that claim someone else's message.
         if let existing = byTrip[message.tripId]?[message.id], existing.senderId != message.senderId { return }
         var clean = message
-        clean.body = String(clean.body.prefix(ChatMessage.maxLength))
+        clean.body = Self.clamp(clean.body)
         clean.senderName = String(clean.senderName.prefix(60))
         insert(clean)
         saveCache()
     }
 
     /// Keeps whichever copy is newest, and never lets a server copy undo an edit that's still queued.
-    private func insert(_ message: ChatMessage) {
+    /// Merges a message. A server copy wins on send time even when it's "older": the server caps send times at its
+    /// own clock, and every phone must sort by the same times or the conversation reads differently on each.
+    private func insert(_ message: ChatMessage, fromServer: Bool = false) {
+        if arrivedAt[message.id] == nil { arrivedAt[message.id] = now() }
         if let pending = pendingChanges[message.id], pending.version > message.version { return }
         let existing = byTrip[message.tripId]?[message.id]
-        if let existing, existing.version > message.version { return }
+        if let existing, existing.version > message.version {
+            let sameContent = existing.body == message.body && (existing.deletedAt == nil) == (message.deletedAt == nil)
+            guard fromServer, sameContent || refused.contains(message.id) else { return }
+        }
+        if fromServer { refused.remove(message.id) }
         var merged = message
         if merged.reactions == nil { merged.reactions = existing?.reactions }   // edit/post responses carry no reactions
         // Keep my not-yet-synced reaction changes on top of the server's list.
@@ -237,11 +326,17 @@ final class ChatStore {
 
     // MARK: Cache
 
-    private struct Cache: Codable { var messages: [ChatMessage]; var unsent: [UUID]; var changes: [ChatMessage]?; var reactions: [String: Bool]? }
+    private struct Cache: Codable {
+        var messages: [ChatMessage]; var unsent: [UUID]; var changes: [ChatMessage]?; var reactions: [String: Bool]?
+        var arrived: [UUID: Date]?; var failed: [UUID]?; var refused: [UUID]?
+    }
 
     func wipe() {
         byTrip = [:]
         unsent = []
+        failed = []
+        refused = []
+        arrivedAt = [:]
         pendingChanges = [:]
         pendingReactions = [:]
         if let cacheURL { try? FileManager.default.removeItem(at: cacheURL) }
@@ -249,7 +344,11 @@ final class ChatStore {
 
     private func loadCache() {
         guard let cacheURL, let data = try? Data(contentsOf: cacheURL), let cache = try? JSONDecoder().decode(Cache.self, from: data) else { return }
-        cache.messages.forEach(insert)
+        // Restore arrival times first so a relaunch doesn't make old messages look new (older caches: use sentAt).
+        arrivedAt = cache.arrived ?? Dictionary(cache.messages.map { ($0.id, $0.sentAt) }, uniquingKeysWith: { a, _ in a })
+        failed = Set(cache.failed ?? [])
+        refused = Set(cache.refused ?? [])
+        cache.messages.forEach { insert($0) }
         unsent = Set(cache.unsent)
         pendingChanges = Dictionary((cache.changes ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         pendingReactions = cache.reactions ?? [:]
@@ -257,7 +356,8 @@ final class ChatStore {
 
     private func saveCache() {
         guard let cacheURL else { return }
-        let cache = Cache(messages: byTrip.values.flatMap(\.values), unsent: Array(unsent), changes: Array(pendingChanges.values), reactions: pendingReactions)
+        let cache = Cache(messages: byTrip.values.flatMap(\.values), unsent: Array(unsent), changes: Array(pendingChanges.values), reactions: pendingReactions,
+                          arrived: arrivedAt, failed: Array(failed), refused: Array(refused))
         guard let data = try? JSONEncoder().encode(cache) else { return }
         try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: cacheURL, options: [.atomic, .completeFileProtection])
