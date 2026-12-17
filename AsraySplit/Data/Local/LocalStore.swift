@@ -140,6 +140,35 @@ import SwiftData
 
 // MARK: - Value types handed to the rest of the app
 
+/// Offline changes that could never be saved because the trip went away (the person was removed, or the trip
+/// was deleted by someone else) before they synced. Kept so the app can tell the person and let them copy the details.
+struct LostTripChanges: Codable, Sendable, Equatable, Identifiable {
+    struct Item: Codable, Sendable, Equatable {
+        var kind: String
+        var title: String
+        var amountMinor: Int64?
+        var currency: CurrencyCode?
+        var date: Date?
+    }
+    var id: TripID { tripId }
+    var tripId: TripID
+    var tripName: String
+    var items: [Item]
+    var recordedAt: Date
+
+    /// Plain text for the clipboard: one line per change.
+    var details: String {
+        let header = String(localized: "Unsaved changes from \(tripName):")
+        let lines = items.map { item -> String in
+            var parts = [item.kind, item.title]
+            if let amount = item.amountMinor, let currency = item.currency { parts.append(Money(minorUnits: amount, currency: currency).formatted()) }
+            if let date = item.date { parts.append(date.formatted(date: .abbreviated, time: .omitted)) }
+            return "• " + parts.filter { !$0.isEmpty }.joined(separator: " — ")
+        }
+        return ([header] + lines).joined(separator: "\n")
+    }
+}
+
 struct CachedTrip: Sendable, Equatable {
     var trip: Trip
     var serverBalances: [ServerBalance]?
@@ -299,12 +328,61 @@ actor LocalStore: ModelActor {
     }
 
     /// Removes a trip and everything cached for it (used when access is revoked or the trip is deleted).
-    func removeTrip(_ id: TripID) throws {
-        try removeTripData(id)
+    /// Drops a trip and everything cached for it. `keepUnsynced` records offline changes that are about to be
+    /// lost (see `LostTripChanges`); pass false when the person chose to delete or leave the trip themselves.
+    func removeTrip(_ id: TripID, keepUnsynced: Bool = true) throws {
+        try removeTripData(id, keepUnsynced: keepUnsynced)
         try modelContext.save()
     }
 
-    private func removeTripData(_ id: TripID) throws {
+    static let lostChangesKey = "lostTripChanges"
+
+    func lostChanges() throws -> [LostTripChanges] { try value([LostTripChanges].self, forKey: Self.lostChangesKey) ?? [] }
+
+    func dismissLostChanges(_ tripID: TripID) throws {
+        let remaining = try lostChanges().filter { $0.tripId != tripID }
+        try setValue(remaining.isEmpty ? nil : remaining, forKey: Self.lostChangesKey)
+    }
+
+    private func recordLostChanges(_ id: TripID) throws {
+        let scope = storeScope
+        let operations = try modelContext.fetch(FetchDescriptor<OutboxRecord>(predicate: #Predicate { $0.scope == scope && $0.tripID == id },
+                                                                               sortBy: [SortDescriptor(\.createdAt)])).compactMap(\.operation)
+        guard !operations.isEmpty else { return }
+        var items: [LostTripChanges.Item] = []
+        for operation in operations {
+            let entity = operation.entityID
+            switch operation.kind {
+            case .createExpense, .updateExpense, .deleteExpense, .restoreExpense:
+                var descriptor = FetchDescriptor<ExpenseRecord>(predicate: #Predicate { $0.scope == scope && $0.id == entity })
+                descriptor.fetchLimit = 1
+                let expense = try modelContext.fetch(descriptor).first.flatMap { try? decoder.decode(Expense.self, from: $0.json) }
+                let kind: String = switch operation.kind {
+                case .createExpense: String(localized: "New expense")
+                case .updateExpense: String(localized: "Edited expense")
+                case .deleteExpense: String(localized: "Deleted expense")
+                default: String(localized: "Restored expense")
+                }
+                items.append(.init(kind: kind, title: expense?.title ?? "", amountMinor: expense?.originalMinor,
+                                   currency: expense?.originalCurrency, date: expense?.spentAt))
+            case .recordSettlement, .deleteSettlement:
+                var descriptor = FetchDescriptor<SettlementRecord>(predicate: #Predicate { $0.scope == scope && $0.id == entity })
+                descriptor.fetchLimit = 1
+                let settlement = try modelContext.fetch(descriptor).first.flatMap { try? decoder.decode(Settlement.self, from: $0.json) }
+                items.append(.init(kind: operation.kind == .recordSettlement ? String(localized: "Payment") : String(localized: "Undone payment"),
+                                   title: "", amountMinor: settlement?.amountMinor, currency: settlement?.currency, date: settlement?.settledAt))
+            }
+        }
+        var descriptor = FetchDescriptor<TripRecord>(predicate: #Predicate { $0.scope == scope && $0.id == id })
+        descriptor.fetchLimit = 1
+        let name = try modelContext.fetch(descriptor).first.flatMap { try? decoder.decode(Trip.self, from: $0.json) }?.name ?? String(localized: "a trip")
+        var all = try lostChanges().filter { $0.tripId != id }
+        all.append(LostTripChanges(tripId: id, tripName: name, items: items, recordedAt: Date()))
+        try setValue(all, forKey: Self.lostChangesKey)
+    }
+
+    private func removeTripData(_ id: TripID, keepUnsynced: Bool = true) throws {
+        if keepUnsynced { try recordLostChanges(id) }
         let scope = storeScope
         try modelContext.delete(model: ExpenseRecord.self, where: #Predicate { $0.scope == scope && $0.tripID == id })
         try modelContext.delete(model: SettlementRecord.self, where: #Predicate { $0.scope == scope && $0.tripID == id })

@@ -26,6 +26,10 @@ final class SimRunner {
     private var sentAtStep: [UUID: Int] = [:]
     private var planItemsSaved: Set<UUID> = []
     private var invitesUsed: [String] = []
+    /// Phones that lost access to the trip while holding unsynced changes: they must be told.
+    private var owedLostNotice: Set<Int> = []
+    /// What each phone showed as lost at the last check (kept after teardown for tests).
+    private(set) var lostReports: [Int: [LostTripChanges]] = [:]
 
     init(config: SimConfig, seed: UInt64) {
         self.config = config
@@ -94,14 +98,17 @@ final class SimRunner {
         let serverIDs = Set(await server.expenses.keys)
         for gone in members.subtracting(now) {
             for (id, phone) in created where phone == gone && !serverIDs.contains(id) { cancelled.insert(id) }
+            let queued = ((try? await phones[gone].store.local.operations()) ?? []).filter { $0.tripID == tripID }
+            if !queued.isEmpty { owedLostNotice.insert(gone) }
         }
+        owedLostNotice.subtract(now.subtracting(members)) // rejoined before hearing about it: the changes may still go through
         members = now
     }
 
     /// A phone that was removed but hasn't heard yet can still save locally; those can never arrive.
     private func markCreated(_ id: ExpenseID, by phone: Int) {
         created[id] = phone
-        if !members.contains(phone) { cancelled.insert(id) }
+        if !members.contains(phone) { cancelled.insert(id); owedLostNotice.insert(phone) }
     }
 
     private func nextTitle() -> String { counter += 1; return "E\(counter)" }
@@ -472,8 +479,12 @@ final class SimRunner {
         var messageOrders: [[UUID]] = []
         for (index, phone) in phones.enumerated() {
             if !phone.store.operations.isEmpty { note("\(label): \(phone.name)'s outbox didn't drain (\(phone.store.operations.map { "\($0.kind)/\($0.state)/\($0.errorCode ?? "-")" }))") }
+            lostReports[index] = phone.store.lostChanges
             guard members.contains(index) else {
                 if phone.store.trip(tripID) != nil { note("\(label): \(phone.name) still sees the trip after leaving or being removed") }
+                if owedLostNotice.contains(index), !phone.store.lostChanges.contains(where: { $0.tripId == tripID && !$0.items.isEmpty }) {
+                    note("\(label): \(phone.name)'s offline changes were dropped without telling them")
+                }
                 if !phone.chat.unsent.filter({ chatSent[$0] == index }).isEmpty { note("\(label): \(phone.name) keeps retrying chat messages for a trip they left") }
                 continue
             }

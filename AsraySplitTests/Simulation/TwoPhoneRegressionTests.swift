@@ -86,6 +86,38 @@ final class TwoPhoneRegressionTests: XCTestCase {
         XCTAssertEqual(findings, [])
     }
 
+    /// Ben adds dinner in airplane mode; meanwhile the organizer removes him. When he reconnects the trip goes away —
+    /// and he's now told what couldn't be saved, with the details ready to copy.
+    func testRemovedMemberIsToldAboutLostOfflineChanges() async {
+        let (runner, findings) = await run([.offline(phone: 1), .addExpense(phone: 1, seed: 41), .addExpense(phone: 1, seed: 42),
+                                            .removeMember(phone: 1), .online(phone: 1), .sync(phone: 1)])
+        XCTAssertEqual(findings, [])
+        let lost = runner.lostReports[1] ?? []
+        XCTAssertEqual(lost.count, 1)
+        XCTAssertEqual(lost.first?.tripName, "Sim trip")
+        XCTAssertEqual(lost.first?.items.count, 2)
+        XCTAssertTrue(lost.first?.details.contains("E1") == true, "the copied details name the expense")
+        XCTAssertTrue(LostChangesAlert.message(for: lost.first).hasPrefix("2 changes"))
+        XCTAssertEqual(runner.lostReports[0] ?? [], [], "the organizer lost nothing")
+    }
+
+    /// The record survives the app's snake_case JSON coding (a `tripID` property silently failed to decode).
+    func testLostChangesRoundTrip() throws {
+        let lost = [LostTripChanges(tripId: UUID(), tripName: "Lisbon", items: [.init(kind: "New expense", title: "Dinner", amountMinor: 4250,
+                                                                                         currency: .eur, date: Date(timeIntervalSince1970: 0))],
+                                    recordedAt: Date(timeIntervalSince1970: 100))]
+        let decoded = try JSONCoding.decoder.decode([LostTripChanges].self, from: JSONCoding.encoder.encode(lost))
+        XCTAssertEqual(decoded, lost)
+        XCTAssertTrue(lost[0].details.contains("Dinner"))
+    }
+
+    /// Leaving a trip yourself (or deleting it) isn't a surprise, so no notice.
+    func testLeavingYourselfShowsNoLostNotice() async {
+        let (runner, findings) = await run([.addExpense(phone: 1, seed: 51), .leave(phone: 1)])
+        XCTAssertEqual(findings, [])
+        XCTAssertEqual(runner.lostReports[1] ?? [], [])
+    }
+
     /// A long message (and one made of emoji, which count several times on the server) is sent whole, in pieces.
     func testLongMessagesAreSentWhole() async {
         let (_, findings) = await run([.chatSend(phone: 0, kind: 2), .chatSend(phone: 1, kind: 6)])

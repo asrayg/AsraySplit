@@ -15,6 +15,7 @@
 		095152CCF2A6A93DB88C4564 /* PendingReceiptUploads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F92D042CE50BBC7724D4EEA /* PendingReceiptUploads.swift */; };
 		0B56599F70D5E820DA73CA9B /* suggestions.json in Resources */ = {isa = PBXBuildFile; fileRef = 27031E4015C73B543EC10EAF /* suggestions.json */; };
 		0DF4EBF529DCF61C6815B2E0 /* AllocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8603B321A3B7F9A17235425F /* AllocationTests.swift */; };
+		0F37108705052D07A31529C6 /* LostChangesAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E6D5E4F66682691726A9921 /* LostChangesAlert.swift */; };
 		0FC80E518F48877FB8B8A2BC /* BalancesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6E28834BA36DB58DCE9195 /* BalancesView.swift */; };
 		114CF8B7B828DF4D153AE673 /* DayPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AE39365FBF060267ABDE4E /* DayPager.swift */; };
 		132CDE8B1F27595AF06A09B5 /* ReceiptScanCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9CA4EA5DF8B03415C1EE69 /* ReceiptScanCoordinator.swift */; };
@@ -296,6 +297,7 @@
 		9C95477F42732D3C3577DCAF /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		9DDD91BE1D9E8337F3115CA5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9E57C3A30F349EAA173B87CA /* neon.cube */ = {isa = PBXFileReference; path = neon.cube; sourceTree = "<group>"; };
+		9E6D5E4F66682691726A9921 /* LostChangesAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LostChangesAlert.swift; sourceTree = "<group>"; };
 		9F04F9DA9E18A135383873C5 /* PhotoFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFilterTests.swift; sourceTree = "<group>"; };
 		A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasterEggTests.swift; sourceTree = "<group>"; };
 		A464376F9439CE0979646B36 /* LedgerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerModels.swift; sourceTree = "<group>"; };
@@ -657,6 +659,7 @@
 			children = (
 				51E5EFB5E0EB9C174094130E /* InsightsView.swift */,
 				E9EA5E377DB24EA3676306A6 /* JoinTripView.swift */,
+				9E6D5E4F66682691726A9921 /* LostChangesAlert.swift */,
 				812E829A120DD3454848888E /* TripDetailView.swift */,
 				129EA10AD4A3FF4456379AC6 /* TripEditorView.swift */,
 				C6D032EE8D73A1DA0988604E /* TripExporter.swift */,
@@ -1111,6 +1114,7 @@
 				3B73B43D13D92AC86ACC9F8C /* LocalStore.swift in Sources */,
 				4499FBAC9C0EA6D7F3009FE1 /* LocationSharing.swift in Sources */,
 				2DDB948168192572DF03BC14 /* Logging.swift in Sources */,
+				0F37108705052D07A31529C6 /* LostChangesAlert.swift in Sources */,
 				336963139605230A59FC7E71 /* Money.swift in Sources */,
 				FF6126104F42F6F865AFB075 /* MoneyField.swift in Sources */,
 				3E23645F8C18DC4E99EA84EE /* MoneyParser.swift in Sources */,

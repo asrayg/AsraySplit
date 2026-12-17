@@ -41,6 +41,9 @@ FIXES = {
                          "the server to delete it", "c-chat"),
     "chat-refused": ("When the server refused an edit or delete (sender had been removed), the phone kept its own version "
                      "forever, even after rejoining.", "The next server copy replaces a refused change", "c-chat"),
+    "lost-silently": ("Someone removed from a trip while they had offline changes lost those changes with the trip and "
+                      "were never told.", "The app keeps a list of what couldn't be saved, says so (“You’re no longer on "
+                      "<trip>. N changes you made offline couldn’t be saved.”) and offers Copy details", "c-lost"),
     "plan-stuck": ("Saving the plan by hand after someone else saved failed with a conflict every time until the screen "
                    "was closed.", "Manual plan editor reloads the revision on conflict and keeps the edits", "c-plan"),
 }
@@ -123,7 +126,13 @@ for action, timing in product(["join with invite code", "join claiming a placeho
     status = "covered"
     if action in ("leave the trip", "get removed by the organizer") and timing in ("with unsent chat", "with photos uploading"):
         status = fixed("removed-chat")
+    if action == "get removed by the organizer" and timing == "with queued expenses offline":
+        status = fixed("lost-silently")
     add("Membership", f"{action} {timing}", "2–3", status=status)
+for what in ["one new expense", "several new expenses", "an edit", "a delete", "a settle-up", "an expense saved after removal"]:
+    add("Membership", f"removed while offline holding {what}; reconnect → told what couldn't be saved, can copy details",
+        "2–3", REG, fixed("lost-silently"))
+add("Membership", "leave the trip yourself with queued changes → no surprise notice", "2", REG)
 for p in ["one guest", "two guests"]:
     for act in ["split with a guest who hasn't joined", "guest later joins and claims their spot", "guest never joins and pays nothing"]:
         add("Membership", f"{act} ({p})")

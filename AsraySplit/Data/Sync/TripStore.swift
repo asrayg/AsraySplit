@@ -71,8 +71,17 @@ final class TripStore {
         realtimeTasks.removeAll()
     }
 
+    /// Offline changes that couldn't be saved because the person lost access to the trip first.
+    private(set) var lostChanges: [LostTripChanges] = []
+
+    func dismissLostChanges(_ tripID: TripID) async {
+        try? await local.dismissLostChanges(tripID)
+        await reload()
+    }
+
     func reload() async {
         trips = (try? await local.trips()) ?? []
+        lostChanges = (try? await local.lostChanges()) ?? []
         operations = (try? await local.operations()) ?? []
         version &+= 1
         updateRealtimeSubscriptions()
@@ -208,13 +217,13 @@ final class TripStore {
 
     func deleteTrip(_ trip: Trip) async throws {
         try await backend.trips.deleteTrip(trip.id)
-        try await local.removeTrip(trip.id)
+        try await local.removeTrip(trip.id, keepUnsynced: false)
         await reload()
     }
 
     func leaveTrip(_ trip: Trip, acknowledgeUnsettled: Bool) async throws {
         try await backend.trips.leaveTrip(trip.id, acknowledgeUnsettled: acknowledgeUnsettled)
-        try await local.removeTrip(trip.id)
+        try await local.removeTrip(trip.id, keepUnsynced: false)
         await reload()
     }
 
