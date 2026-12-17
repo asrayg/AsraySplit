@@ -749,3 +749,9 @@ extension SupabaseBackend {
 }
 
 extension SupabaseBackend: PhotoFolderService {}
+
+extension SupabaseBackend: TripAppIconService {
+    func setTripAppIcon(tripID: TripID, icon: String?) async throws -> Trip {
+        try await rpc("set_trip_app_icon", ["p_trip_id": Self.json(tripID), "p_icon": icon.map(JSONValue.string) ?? .null])
+    }
+}

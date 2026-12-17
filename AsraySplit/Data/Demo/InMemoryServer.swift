@@ -166,6 +166,19 @@ actor InMemoryServer {
     }
 
     /// Mirrors `public.set_trip_icon`: owners/admins only, bumps the revision, drops the replaced photo.
+    func setTripAppIcon(_ tripID: TripID, icon: String?, by user: UserID) throws -> Trip {
+        try gate()
+        try require(user, tripID, .admin)
+        guard var trip = trips[tripID] else { throw AppError.notFound }
+        if let icon, icon.isEmpty || icon.count > 40 || !icon.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
+            throw AppError.validation(code: "invalid_icon", message: nil)
+        }
+        trip.appIcon = icon
+        trip.updatedAt = clock()
+        trips[tripID] = trip
+        return view(trip, for: user)
+    }
+
     func setTripIcon(_ tripID: TripID, jpeg: Data?, by user: UserID) throws -> Trip {
         try gate()
         try require(user, tripID, .admin)

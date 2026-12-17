@@ -211,6 +211,17 @@ final class TripStore {
         return trip
     }
 
+    /// Owner/admin only: the home-screen icon members' phones switch to.
+    @discardableResult
+    func setTripAppIcon(_ tripID: TripID, icon: String?) async throws -> Trip {
+        guard let service = backend.trips as? any TripAppIconService else { throw AppError.notFound }
+        let trip = try await service.setTripAppIcon(tripID: tripID, icon: icon)
+        try await apply(trip)
+        return trip
+    }
+
+    var allTrips: [Trip] { trips.map(\.trip) }
+
     func setArchived(_ trip: Trip, archived: Bool) async throws {
         try await apply(try await backend.trips.setArchived(trip.id, archived: archived))
     }

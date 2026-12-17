@@ -129,7 +129,7 @@ final class AppModel {
         env.notifications.onOpenKind = { [weak self] kind in
             switch kind {
             case "chat_message", "announcement", "chat_reaction": self?.tab = .chat
-            case "photos_added": self?.tab = .photos
+            case "photos_added", "photos_expiring": self?.tab = .photos
             case "itinerary_updated", "plan_reminder": self?.tab = .plan
             default: self?.tab = .money
             }
@@ -181,6 +181,8 @@ final class AppModel {
                 await env.notifications.scheduleDailyReminders(for: env.store.activeTrips, enabled: preferences.dailyReminder)
             }
             Task { await refreshAllPlanReminders() }
+            // On the trip list, follow the icon of the trip happening today (an open trip's view handles its own).
+            if openTripID == nil { Task { await TripAppIconFollower.apply(trips: store.allTrips) } }
             if let link = pendingLink ?? Self.savedInvite() { pendingLink = nil; open(link) }
             processSharedInbox()
         }

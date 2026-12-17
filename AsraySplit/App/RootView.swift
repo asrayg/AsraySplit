@@ -155,6 +155,10 @@ struct TripTabsView: View {
                 .tabItem { Label("Map", systemImage: "map.fill") }
                 .tag(AppTab.map)
         }
+        // Follow the leader's home-screen icon for this trip (and when they change it).
+        .task(id: app.store.trip(tripID)?.appIcon) {
+            await TripAppIconFollower.apply(opened: app.store.trip(tripID), trips: app.store.allTrips)
+        }
     }
 }
 

@@ -54,6 +54,7 @@ struct AppIconPicker: View {
     private let setting: any AppIconSetting
     @State private var selected: AppIconChoice
     @State private var changing = false
+    @AppStorage(TripAppIconFollower.followKey) private var followTrip = true
 
     init(setting: (any AppIconSetting)? = nil) {
         let setting = setting ?? UIApplication.shared
@@ -89,6 +90,13 @@ struct AppIconPicker: View {
                 }
             }
             .padding(20)
+            Toggle("Use my trip leader’s icon", isOn: $followTrip)
+                .padding(.horizontal, 20)
+                .accessibilityIdentifier("followTripIcon")
+            Text("When a trip leader picks an icon, your phone switches to it when you open that trip.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.top, 4)
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("App icon")
@@ -102,6 +110,8 @@ struct AppIconPicker: View {
         do {
             try await setting.setAlternateIconName(choice.alternateIconName)
             selected = choice
+            // Picking your own icon means you don't want trips changing it.
+            followTrip = false
         } catch {
             app.report(error)
         }
