@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var confirmDelete = false
     @State private var deleteText = ""
     @State private var deleting = false
+    @State private var error: AppError?
 
     var body: some View {
         NavigationStack {
@@ -142,6 +143,7 @@ struct SettingsView: View {
                 Text(unsynced > 0 ? "\(unsynced) change(s) haven’t synced yet and will be lost. Connect to the internet first to keep them." : "Trip data cached on this iPhone will be removed.")
             }
             .sheet(isPresented: $confirmDelete) { deleteSheet }
+            .errorAlert($error)
         }
     }
 
@@ -177,6 +179,7 @@ struct SettingsView: View {
                 }
                 if deleting { ProgressView("Deleting…") }
             }
+            .errorAlert($error)
             .navigationTitle("Delete account")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { confirmDelete = false } } }
@@ -206,7 +209,7 @@ struct SettingsView: View {
             let url = FileManager.default.temporaryDirectory.appending(path: "asray-split-export.json")
             try data.write(to: url, options: [.atomic, .completeFileProtection])
             exportURL = url
-        } catch { app.report(error) }
+        } catch let failure { error = failure.asAppError }
     }
 
     private func deleteAccount(appleCode: String?) async {
@@ -216,7 +219,7 @@ struct SettingsView: View {
             try await app.deleteAccount(appleAuthorizationCode: appleCode)
             confirmDelete = false
             dismiss()
-        } catch { app.report(error) }
+        } catch let failure { error = failure.asAppError }
     }
 }
 
