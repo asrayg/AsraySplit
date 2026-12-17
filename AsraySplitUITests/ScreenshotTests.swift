@@ -38,7 +38,8 @@ final class ScreenshotTests: XCTestCase {
         capture("03-balances\(suffix)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let add = app.buttons["addExpense"]
-        for _ in 0..<4 where !add.isHittable { app.swipeDown() }
+        // At the largest text sizes the button sits below the trip card; lists only create rows on screen.
+        for _ in 0..<6 where !(add.exists && add.isHittable) { app.swipeUp() }
         add.tap()
         sleep(1)
         capture("04-add-expense\(suffix)")

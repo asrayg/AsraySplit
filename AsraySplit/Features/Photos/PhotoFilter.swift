@@ -545,6 +545,11 @@ struct PhotoFilterRenderer: Sendable {
     /// Background grade on the whole photo; subject grade through the subject mask; face grade on faces; vignette.
     /// A photo with no subject (landscapes, food, receipts) gets the background grade (and vignette) only.
     func composite(_ image: CGImage, analysis: CGImage? = nil, filterID: String? = nil, strength: FilterStrength = .c) -> Composite {
+        composite(image, analysis: analysis, filterID: filterID, amount: strength.fraction)
+    }
+
+    /// The same at any strength from 0 (no change) to 1 (the full look) — the photo editor's intensity slider.
+    func composite(_ image: CGImage, analysis: CGImage? = nil, filterID: String? = nil, amount: Double) -> Composite {
         let analysisImage = analysis ?? image
         let input = CIImage(cgImage: image)
         let extent = input.extent
@@ -559,7 +564,7 @@ struct PhotoFilterRenderer: Sendable {
             // Food only: left exactly as it is.
             return Composite(image: input, foundSubject: mask != nil, faceCount: scene.faces.count, filterID: filter.definition.id)
         }
-        let t = strength.fraction
+        let t = min(max(amount, 0), 1)
 
         var output = filter.background.blended(strength: t).apply(to: input)
         if let mask {
