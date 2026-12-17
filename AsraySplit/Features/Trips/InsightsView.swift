@@ -65,7 +65,7 @@ struct InsightsView: View {
                     }
                     .frame(height: CGFloat(max(summary.byCategory.count, 1)) * 34 + 20)
                     ForEach(summary.byCategory, id: \.category) { row in
-                        LabeledContent(row.category.title) { Text(Money(minorUnits: row.totalMinor, currency: summary.baseCurrency).formatted()).monospacedDigit() }
+                        LabeledContent(row.category.title) { Text(Money(minorUnits: row.totalMinor, currency: summary.baseCurrency).formatted()).monospacedDigit().amountStyle() }
                     }
                 }
                 if summary.byDay.count > 1 {

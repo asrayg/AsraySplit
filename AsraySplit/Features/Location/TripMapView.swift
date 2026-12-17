@@ -76,6 +76,7 @@ struct TripMapView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .task { location.tripID = tripID; location.resume() }
+        .task { await centerOnTripArea() }
         .task { await location.watchFriends() }
         .task {
             // Realtime can drop; also re-pull everyone's last position every 20 s while the map is open.
@@ -124,6 +125,14 @@ struct TripMapView: View {
             .padding(14)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(12)
+    }
+
+    /// Before anyone shares a location, open on the trip's city (from its name or time zone) instead of a continent.
+    private func centerOnTripArea() async {
+        guard !hasPlaces, let trip = app.env.store.trip(tripID) else { return }
+        guard let region = await TripArea.region(name: trip.name, timezone: trip.timezone) else { return }
+        guard location.friends.isEmpty else { return }
+        withAnimation { camera = .region(region) }
     }
 
     private var areaMenu: some View {

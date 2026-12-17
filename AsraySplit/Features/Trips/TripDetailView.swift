@@ -266,7 +266,7 @@ struct ExpenseRow: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 3) {
-                Text(expense.original.formatted()).font(.subheadline.bold().monospacedDigit())
+                Text(expense.original.formatted()).font(.subheadline.bold().monospacedDigit()).amountStyle()
                 if let me, let line = myLine(me) { Text(line.text).font(.caption2).foregroundStyle(line.color) }
             }
         }

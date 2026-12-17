@@ -31,7 +31,7 @@ struct BalancesView: View {
                                     Text("Tap to record").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(Money(minorUnits: transfer.amountMinor, currency: trip.baseCurrency).formatted()).bold().monospacedDigit()
+                                Text(Money(minorUnits: transfer.amountMinor, currency: trip.baseCurrency).formatted()).bold().monospacedDigit().amountStyle()
                             }
                         }
                         .disabled(trip.isArchived)
@@ -82,7 +82,7 @@ struct BalancesView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text(settlement.amount.formatted()).monospacedDigit()
+                                Text(settlement.amount.formatted()).monospacedDigit().amountStyle()
                             }
                             .swipeActions {
                                 if !trip.isArchived {
@@ -145,14 +145,14 @@ struct BalancesView: View {
 
     private func debtRow(trip: Trip, name: String, text: LocalizedStringKey, debt: SuggestedTransfer, color: Color, currency: CurrencyCode) -> some View {
         Button { app.sheet = .settleUp(trip.id, debt) } label: {
-            HStack {
+            AdaptiveStack {
                 Avatar(name: name, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).foregroundStyle(Color.primary)
                     Text(text).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(Money(minorUnits: debt.amountMinor, currency: currency).formatted()).bold().monospacedDigit().foregroundStyle(color)
+                Text(Money(minorUnits: debt.amountMinor, currency: currency).formatted()).bold().monospacedDigit().foregroundStyle(color).amountStyle()
             }
         }
         .disabled(trip.isArchived)
@@ -199,7 +199,7 @@ struct BalancesView: View {
         HStack {
             Text(title).foregroundStyle(.secondary)
             Spacer()
-            Text((minor < 0 ? "−" : "+") + Money(minorUnits: abs(minor), currency: currency).formatted()).monospacedDigit()
+            Text((minor < 0 ? "−" : "+") + Money(minorUnits: abs(minor), currency: currency).formatted()).monospacedDigit().amountStyle()
         }
     }
 }

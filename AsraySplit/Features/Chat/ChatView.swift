@@ -51,7 +51,7 @@ struct ChatView: View {
             }
             .onAppear { if let last = messages.last?.id { proxy.scrollTo(last, anchor: .bottom) } }
         }
-        .safeAreaInset(edge: .top) { nearbyBar }
+        .safeAreaInset(edge: .top) { if !nearby.peers.isEmpty { nearbyBar } }
         .safeAreaInset(edge: .bottom) { composer }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("Chat")
