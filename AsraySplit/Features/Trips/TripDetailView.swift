@@ -242,9 +242,6 @@ private struct TripHeader: View {
                         Spacer()
                         Text(Money(minorUnits: summary.totalSpentMinor, currency: trip.baseCurrency).formatted())
                             .font(.caption.monospacedDigit())
-                        if let budget = trip.budgetMinor, budget > 0 {
-                            Text("of \(Money(minorUnits: budget, currency: trip.baseCurrency).formatted())").font(.caption).foregroundStyle(.secondary)
-                        }
                     }
                     if let budget = trip.budgetMinor, budget > 0 {
                         ProgressView(value: min(Double(summary.totalSpentMinor) / Double(budget), 1))

@@ -174,12 +174,6 @@ struct TripPhotosView: View {
                 .padding(12)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 12).padding(.bottom, 6)
-            } else if !photos.isEmpty {
-                Button { selecting = true } label: {
-                    Label("Save photos to my phone", systemImage: "square.and.arrow.down.on.square").font(.headline)
-                }
-                .buttonStyle(.borderedProminent)
-                .padding(.bottom, 6)
             }
         }
         .onChange(of: picked) { _, items in
@@ -232,7 +226,7 @@ struct TripPhotosView: View {
         let peers = app.env.nearby.peers.count
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("\(count) photos").font(.subheadline.bold())
+                Text("^[\(count) photo](inflect: true)").font(.subheadline.bold())
                 Spacer()
                 if album.isSyncing || album.importing > 0 || app.env.nearby.photosInFlight > 0 { ProgressView().controlSize(.small) }
             }
