@@ -17,9 +17,10 @@ extension Color {
         self.init(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 
-    static let canvas = Color.adaptive(light: 0xF4F7F6, dark: 0x090E12)
-    static let surface = Color.adaptive(light: 0xFFFFFF, dark: 0x131B1F, highContrastDark: 0x1C262B)
-    static let surfaceRaised = Color.adaptive(light: 0xEAF1EE, dark: 0x1A2429)
+    /// iOS's own grouped backgrounds (Settings, Wallet), so screens feel native rather than themed.
+    static let canvas = Color(uiColor: .systemGroupedBackground)
+    static let surface = Color(uiColor: .secondarySystemGroupedBackground)
+    static let surfaceRaised = Color(uiColor: .tertiarySystemFill)
     /// Brand mint. The light variant is darkened to keep 4.5:1 contrast on white.
     static let brand = Color.adaptive(light: 0x0B7F57, dark: 0x6EEDB5, highContrastLight: 0x065F40, highContrastDark: 0x9BF5CD)
     static let onBrand = Color.adaptive(light: 0xFFFFFF, dark: 0x062018)
@@ -47,16 +48,27 @@ struct BalanceText: View {
 struct Avatar: View {
     let name: String
     var size: CGFloat = 36
-    var tint: Color = .brand
+    /// Nil gives each person their own steady color (like Contacts), from their name.
+    var tint: Color? = nil
     @ScaledMetric private var scale: CGFloat = 1
 
     var body: some View {
         Text(Self.initials(name))
-            .font(.system(size: size * scale * 0.38, weight: .bold, design: .rounded))
-            .foregroundStyle(Color.onBrand)
+            .font(.system(size: size * scale * 0.38, weight: .semibold))
+            .foregroundStyle(.white)
             .frame(width: size * scale, height: size * scale)
-            .background(tint, in: Circle())
+            .background(tint ?? Self.color(for: name), in: Circle())
             .accessibilityHidden(true)
+    }
+
+    private static let palette: [Color] = [
+        Color(uiColor: .systemBlue), Color(uiColor: .systemIndigo), Color(uiColor: .systemOrange), Color(uiColor: .systemPink),
+        Color(uiColor: .systemTeal), Color(uiColor: .systemPurple), Color(uiColor: .systemBrown), Color(red: 0.04, green: 0.5, blue: 0.34),
+    ]
+
+    static func color(for name: String) -> Color {
+        let hash = name.lowercased().unicodeScalars.reduce(UInt32(5381)) { ($0 &* 33) &+ $1.value }
+        return palette[Int(hash % UInt32(palette.count))]
     }
 
     static func initials(_ name: String) -> String {

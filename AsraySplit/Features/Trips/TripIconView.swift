@@ -130,7 +130,7 @@ struct TripIconView: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                shape.fill(colorHex.map { Color(hex: $0).opacity(0.18) } ?? Color.clear)
+                shape.fill(colorHex.map { _ in Color.surfaceRaised } ?? Color.clear)
                 Text(emoji).font(.system(size: size * 0.52))
             }
         }

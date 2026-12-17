@@ -233,7 +233,7 @@ private struct TripHeader: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(net > 0 ? "You’re owed" : net < 0 ? "You owe" : "You’re settled up").font(.subheadline).foregroundStyle(.secondary)
-                    BalanceText(minor: net, currency: trip.baseCurrency, font: .system(.title, design: .rounded).bold())
+                    BalanceText(minor: net, currency: trip.baseCurrency, font: .system(.title).bold())
                 }
                 Spacer()
                 if balances.isProjected {
@@ -261,7 +261,7 @@ private struct TripHeader: View {
             }
         }
         .padding(18)
-        .background(Color(hex: trip.colorHex).opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

@@ -14,7 +14,7 @@ struct BalancesView: View {
             List {
                 if snapshot.isProjected {
                     Label("Includes changes not yet confirmed by the server.", systemImage: "icloud.and.arrow.up")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 if let me = store.me(in: trip)?.id {
                     youSection(trip: trip, me: me)
@@ -28,7 +28,7 @@ struct BalancesView: View {
                             AdaptiveStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(trip.transferSentence(from: transfer.from, to: transfer.to, me: store.me(in: trip)?.id)).foregroundStyle(Color.primary)
-                                    Text("Tap to record").font(.caption).foregroundStyle(.secondary)
+                                    Text("Tap to record").font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                                 }
                                 Spacer()
                                 Text(Money(minorUnits: transfer.amountMinor, currency: trip.baseCurrency).formatted()).bold().monospacedDigit().amountStyle()
@@ -59,7 +59,7 @@ struct BalancesView: View {
                                 Text(trip.name(of: balance.participantID))
                                 Spacer()
                                 VStack(alignment: .trailing) {
-                                    Text(balance.netMinor > 0 ? "is owed" : balance.netMinor < 0 ? "owes" : "settled").font(.caption).foregroundStyle(.secondary)
+                                    Text(balance.netMinor > 0 ? "is owed" : balance.netMinor < 0 ? "owes" : "settled").font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                                     BalanceText(minor: balance.netMinor, currency: trip.baseCurrency, font: .subheadline.bold())
                                 }
                             }
@@ -79,7 +79,7 @@ struct BalancesView: View {
                                         SyncStateBadge(state: cached.syncState)
                                     }
                                     Text("\(settlement.method.title) · \(settlement.settledAt.formatted(date: .abbreviated, time: .omitted))\(settlement.reference.map { " · \($0)" } ?? "")")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                                 }
                                 Spacer()
                                 Text(settlement.amount.formatted()).monospacedDigit().amountStyle()
@@ -149,7 +149,7 @@ struct BalancesView: View {
                 Avatar(name: name, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).foregroundStyle(Color.primary)
-                    Text(text).font(.caption).foregroundStyle(.secondary)
+                    Text(text).font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
                 Spacer()
                 Text(Money(minorUnits: debt.amountMinor, currency: currency).formatted()).bold().monospacedDigit().foregroundStyle(color).amountStyle()
@@ -197,7 +197,7 @@ struct BalancesView: View {
 
     private func row(_ title: LocalizedStringKey, _ minor: Int64, _ currency: CurrencyCode) -> some View {
         HStack {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(Color(uiColor: .secondaryLabel))
             Spacer()
             Text((minor < 0 ? "−" : "+") + Money(minorUnits: abs(minor), currency: currency).formatted()).monospacedDigit().amountStyle()
         }
