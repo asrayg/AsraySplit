@@ -2,167 +2,547 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AsraySplit — split trip costs fairly</title>
-  <meta name="description" content="Split trip costs with friends, exact to the cent. Scan receipts, add expenses offline, any currency, and settle up with the fewest payments.">
-  <meta property="og:title" content="AsraySplit">
-  <meta property="og:description" content="Split trip costs fairly, to the cent.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AsraySplit — split the trip, not the friendship</title>
+  <meta name="description" content="Split trip costs with friends, exact to the cent. Scan receipts, add expenses offline, any currency, chat, photos, the plan and a live map — then settle up with the fewest payments.">
+  <meta property="og:title" content="AsraySplit — split the trip, not the friendship">
+  <meta property="og:description" content="Exact to the cent, any currency, even offline. The whole trip in one app.">
   <meta property="og:image" content="https://asraysplit.asraygopa.com/img/og.png">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#062a22">
+  <meta name="theme-color" content="#030605">
+  <meta name="color-scheme" content="dark">
   <meta name="apple-itunes-app" content="app-id=6834583281">
   <link rel="canonical" href="https://asraysplit.asraygopa.com/">
   <link rel="icon" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
-    :root { --bg: #f4f7f6; --fg: #0b1a14; --brand: #0b7f57; --mint: #7cf5c4; --muted: #4b5b55; --card: #ffffff; --line: #dfe8e4; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #090e12; --fg: #eef5f2; --brand: #6eedb5; --muted: #9fb2ab; --card: #121a1f; --line: #1f2a30; } }
+    :root {
+      --bg: #030605; --bg2: #07100d; --fg: #f2fbf7; --muted: #93a9a0; --dim: #5d716a;
+      --mint: #6eedb5; --mint2: #2fd896; --deep: #0b7f57; --line: rgba(255,255,255,.08); --glass: rgba(255,255,255,.04);
+      --ease: cubic-bezier(.2,.8,.2,1);
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
-    a { color: var(--brand); }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-    nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
-    nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--fg); text-decoration: none; }
-    nav .brand img { width: 32px; height: 32px; }
-    nav .links a { margin-left: 20px; color: #d6f7ea; text-decoration: none; font-size: 15px; }
-    nav .links a:hover { color: #fff; }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: step; }
-    .step { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
-    .step::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: var(--bg); font-weight: 700; }
-    .step h3 { margin: 14px 0 6px; font-size: 19px; }
-    .step p { margin: 0; color: var(--muted); font-size: 16px; }
-    .faq { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-    .faq .card h3 { margin-top: 0; }
-    .faq + p { margin-top: 24px; }
-    .hero { background: radial-gradient(1200px 500px at 20% -10%, #16a67333, transparent), linear-gradient(160deg, #03201a, #0a5f45 60%, #16a673); color: #fff; }
-    .hero .wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding-top: 40px; padding-bottom: 0; }
-    .hero h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.05; letter-spacing: -0.02em; margin: 18px 0 16px; }
-    .hero p.lead { font-size: 20px; color: #d6f7ea; max-width: 32em; }
-    .hero .icon { width: 96px; height: 96px; filter: drop-shadow(0 12px 28px rgba(0,0,0,.35)); }
-    .store { display: inline-flex; align-items: center; gap: 10px; margin: 22px 0 48px; padding: 14px 22px; background: #fff; color: #062a22; border-radius: 14px; font-weight: 700; text-decoration: none; }
-    .store small { display: block; font-weight: 500; font-size: 12px; color: #3b5d51; }
-    .hero .phones { display: flex; gap: 16px; justify-content: center; align-self: end; }
-    .phone { width: 46%; max-width: 250px; border-radius: 34px 34px 0 0; border: 8px solid #0b1512; border-bottom: 0; box-shadow: 0 30px 60px rgba(0,0,0,.35); background: #0b1512; overflow: hidden; }
-    .phone img { display: block; width: 100%; }
-    .phone.back { transform: translateY(40px); }
-    section { padding: 80px 0; }
-    section h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.01em; margin: 0 0 12px; }
-    section p.sub { color: var(--muted); max-width: 40em; margin: 0 0 40px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
-    .card .em { font-size: 28px; }
-    .card h3 { margin: 10px 0 6px; font-size: 19px; }
-    .card p { margin: 0; color: var(--muted); font-size: 16px; }
-    .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-    .shots img { width: 100%; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.08); }
-    .shots figcaption { text-align: center; color: var(--muted); font-size: 14px; margin-top: 8px; }
-    .privacy { background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-    .privacy ul { padding-left: 1.2em; color: var(--muted); }
-    footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; }
-    footer a { color: var(--muted); margin-right: 18px; }
-    @media (max-width: 820px) {
-      .hero .wrap { grid-template-columns: 1fr; text-align: center; }
-      .hero p.lead { margin: 0 auto; }
-      .grid, .steps, .faq { grid-template-columns: 1fr; }
-      .shots { grid-template-columns: repeat(2, 1fr); }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+    .display { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif; letter-spacing: -0.045em; line-height: .95; font-weight: 800; }
+    .grad { background: linear-gradient(100deg, var(--mint) 0%, #c9ffe6 25%, var(--mint2) 50%, #c9ffe6 75%, var(--mint) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 8s linear infinite; }
+    @keyframes shine { to { background-position: -200% 0; } }
+    .eyebrow { font: 600 13px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--mint); }
+
+    /* Aurora + grain */
+    .aurora { position: fixed; inset: -20vmax; z-index: -2; pointer-events: none; filter: blur(80px) saturate(140%); opacity: .55; }
+    .aurora i { position: absolute; border-radius: 50%; mix-blend-mode: screen; animation: drift 24s var(--ease) infinite alternate; }
+    .aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: 10%; top: -5%; background: radial-gradient(circle, #0fa36f 0%, transparent 60%); }
+    .aurora i:nth-child(2) { width: 50vmax; height: 50vmax; right: 0; top: 10%; background: radial-gradient(circle, #0a5f45 0%, transparent 60%); animation-duration: 30s; }
+    .aurora i:nth-child(3) { width: 40vmax; height: 40vmax; left: 35%; top: 40%; background: radial-gradient(circle, #1e6bff33 0%, transparent 60%); animation-duration: 36s; }
+    @keyframes drift { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.15); } }
+    .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .07; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    .gridlines { position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px; mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 20%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 20%, transparent 75%); }
+
+    /* Nav */
+    nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); background: rgba(3,6,5,.55); border-bottom: 1px solid transparent; transition: border-color .3s; }
+    nav.scrolled { border-bottom-color: var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; letter-spacing: -.01em; }
+    nav .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    nav .links { display: flex; align-items: center; gap: 26px; font-size: 15px; }
+    nav .links a { color: var(--muted); text-decoration: none; transition: color .2s; }
+    nav .links a:hover { color: var(--fg); }
+    nav .links a.pill { color: #03140e; background: var(--mint); padding: 8px 16px; border-radius: 999px; font-weight: 600; }
+    nav .links a.pill:hover { color: #03140e; background: #9bf5cd; }
+
+    /* Hero */
+    .hero { position: relative; padding: 72px 0 40px; }
+    .hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+    .hero h1 { font-size: clamp(54px, 8.4vw, 118px); margin: 22px 0 26px; }
+    .hero h1 span { display: block; }
+    .hero .lead { font-size: clamp(18px, 1.6vw, 21px); color: var(--muted); max-width: 31em; margin: 0 0 34px; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .store { display: inline-flex; align-items: center; gap: 12px; padding: 14px 24px 14px 20px; background: #fff; color: #03140e; border-radius: 16px; font-weight: 700; font-size: 19px; text-decoration: none; box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 18px 50px -10px rgba(110,237,181,.55); transition: transform .3s var(--ease), box-shadow .3s; }
+    .store:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255,255,255,.3), 0 24px 70px -10px rgba(110,237,181,.8); }
+    .store small { display: block; font-weight: 500; font-size: 12px; color: #3b5d51; line-height: 1.1; }
+    .ghost { display: inline-flex; align-items: center; gap: 8px; padding: 14px 20px; border-radius: 16px; border: 1px solid var(--line); background: var(--glass); text-decoration: none; color: var(--fg); font-weight: 600; transition: background .2s, border-color .2s; }
+    .ghost:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+    .trust { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 30px; color: var(--dim); font-size: 14px; }
+    .trust b { color: var(--fg); font-weight: 600; }
+
+    .stage { position: relative; height: 640px; perspective: 1600px; }
+    .stack { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s var(--ease); }
+    .phone { position: absolute; width: 268px; aspect-ratio: 553/1200; border-radius: 46px; padding: 9px; background: linear-gradient(145deg, #2a3330, #0b100e 40%, #1b2420); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.12), 0 50px 100px -20px rgba(0,0,0,.8), 0 0 80px -30px rgba(110,237,181,.35); }
+    .phone img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 38px; }
+    .phone.p1 { left: 50%; top: 20px; transform: translateX(-50%) translateZ(80px); z-index: 3; animation: float 7s ease-in-out infinite; }
+    .phone.p2 { left: 2%; top: 80px; transform: rotateY(18deg) rotateZ(-6deg) translateZ(-40px); z-index: 2; opacity: .9; animation: float 8s ease-in-out -2s infinite; }
+    .phone.p3 { right: 2%; top: 80px; transform: rotateY(-18deg) rotateZ(6deg) translateZ(-40px); z-index: 1; opacity: .9; animation: float 9s ease-in-out -4s infinite; }
+    @keyframes float { 50% { translate: 0 -14px; } }
+    .chip { position: absolute; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 18px; background: rgba(16,24,21,.72); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 20px 50px -15px rgba(0,0,0,.7); font-size: 14px; white-space: nowrap; animation: float 6s ease-in-out infinite; }
+    .chip .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; }
+    .chip small { display: block; color: var(--muted); font-size: 12px; }
+    .chip.c1 { left: -4%; top: 52%; animation-delay: -1s; }
+    .chip.c2 { right: -2%; top: 18%; animation-delay: -3s; }
+    .chip.c3 { right: 4%; bottom: 8%; animation-delay: -5s; }
+
+    /* Marquee */
+    .marquee { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; padding: 22px 0; background: rgba(255,255,255,.015); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+    .marquee .track { display: flex; gap: 56px; width: max-content; animation: scroll 40s linear infinite; }
+    .marquee span { font-size: 22px; font-weight: 600; color: var(--muted); letter-spacing: -.01em; white-space: nowrap; }
+    .marquee span b { color: var(--mint); font-weight: 700; margin-left: 8px; }
+    @keyframes scroll { to { transform: translateX(-50%); } }
+
+    section { position: relative; padding: 130px 0; }
+    .head { max-width: 760px; margin-bottom: 56px; }
+    .head h2 { font-size: clamp(40px, 5.6vw, 76px); margin: 16px 0 18px; }
+    .head p { color: var(--muted); font-size: 19px; margin: 0; }
+
+    /* Receipt test */
+    .lab { display: grid; grid-template-columns: 1.15fr .85fr; gap: 28px; align-items: start; }
+    .panel { border-radius: 28px; background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); border: 1px solid var(--line); padding: 28px; }
+    .receipt h3, .result h3 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
+    .receipt .meta, .result .meta { color: var(--dim); font: 500 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; margin-bottom: 20px; }
+    .item { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; padding: 16px 0; border-top: 1px dashed rgba(255,255,255,.1); }
+    .item .name { font-weight: 600; }
+    .item .price { font: 600 16px ui-monospace, "SF Mono", Menlo, monospace; }
+    .who { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+    .who button { appearance: none; border: 1px solid rgba(255,255,255,.12); background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 12px 6px 6px; font: 600 13px/1 inherit; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all .2s var(--ease); }
+    .who button i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; color: #fff; opacity: .45; transition: opacity .2s; }
+    .who button[aria-pressed="true"] { color: var(--fg); border-color: rgba(255,255,255,.28); background: rgba(255,255,255,.07); }
+    .who button[aria-pressed="true"] i { opacity: 1; }
+    .who button:focus-visible, .toggle:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+    .tiprow { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; border-top: 1px dashed rgba(255,255,255,.1); color: var(--muted); }
+    .toggle { appearance: none; width: 50px; height: 30px; border-radius: 999px; background: rgba(255,255,255,.14); position: relative; cursor: pointer; border: 0; transition: background .2s; }
+    .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .25s var(--ease); }
+    .toggle[aria-checked="true"] { background: var(--mint2); }
+    .toggle[aria-checked="true"]::after { transform: translateX(20px); }
+    .result { position: sticky; top: 90px; }
+    .row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+    .row .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; }
+    .row .bar { flex: 1; }
+    .row .bar div { height: 6px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; margin-top: 6px; }
+    .row .bar div span { display: block; height: 100%; border-radius: 6px; transition: width .6s var(--ease); }
+    .row .amt { font: 700 20px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -.02em; min-width: 92px; text-align: right; }
+    .sum { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+    .sum .total { font: 800 34px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: -.03em; }
+    .check { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 12px; border-radius: 12px; background: rgba(110,237,181,.1); color: var(--mint); font: 600 13px/1.3 ui-monospace, "SF Mono", Menlo, monospace; }
+    .fine { color: var(--dim); font-size: 13px; margin-top: 14px; }
+
+    /* Bento */
+    .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(220px, auto); gap: 18px; }
+    .tile { position: relative; overflow: hidden; border-radius: 28px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); padding: 30px; isolation: isolate; transition: border-color .3s, transform .4s var(--ease); }
+    .tile:hover { border-color: rgba(110,237,181,.3); }
+    .tile::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(500px circle at var(--mx, 50%) var(--my, 0%), rgba(110,237,181,.12), transparent 45%); opacity: 0; transition: opacity .3s; }
+    .tile:hover::before { opacity: 1; }
+    .tile h3 { font-size: 26px; letter-spacing: -.025em; margin: 12px 0 8px; line-height: 1.1; }
+    .tile p { color: var(--muted); margin: 0; max-width: 30em; }
+    .tile .ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: rgba(110,237,181,.1); color: var(--mint); }
+    .t-wide { grid-column: span 4; } .t-mid { grid-column: span 3; } .t-sm { grid-column: span 2; } .t-tall { grid-row: span 2; }
+    .shot { position: absolute; width: 230px; border-radius: 30px; border: 7px solid #0b100e; box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); }
+    .t-chat .shot { right: -20px; bottom: -150px; transform: rotate(-6deg); transition: transform .5s var(--ease); }
+    .t-map .shot { right: 26px; bottom: -190px; transform: rotate(5deg); transition: transform .5s var(--ease); }
+    .tile:hover .shot { transform: rotate(0deg) translateY(-24px); }
+    .t-chat, .t-map { min-height: 380px; }
+    .t-chat > div, .t-map > div { max-width: 52%; }
+    .big { font-size: clamp(72px, 9vw, 132px); line-height: .85; margin: 6px 0 14px; }
+    .bubbles { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
+    .bubbles span { align-self: flex-start; padding: 8px 14px; border-radius: 18px; background: #2c2c2e; font-size: 15px; max-width: 85%; }
+    .bubbles span.me { align-self: flex-end; background: #0a84ff; }
+    .ledger { margin-top: 22px; font: 500 14px/1 ui-monospace, "SF Mono", Menlo, monospace; }
+    .ledger div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed rgba(255,255,255,.08); color: var(--muted); }
+    .ledger div b { color: var(--fg); }
+    .sync { display: flex; gap: 10px; margin-top: 24px; }
+    .sync div { flex: 1; border-radius: 16px; border: 1px solid var(--line); padding: 14px; text-align: center; font: 600 13px ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+    .sync div b { display: block; font-size: 22px; color: var(--fg); margin-top: 4px; }
+
+    /* Steps */
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--line); }
+    .step { padding: 36px 32px 10px 0; border-right: 1px solid var(--line); }
+    .step + .step { padding-left: 32px; }
+    .step:last-child { border-right: 0; }
+    .step .n { font-size: 96px; color: transparent; -webkit-text-stroke: 1.5px rgba(110,237,181,.55); line-height: 1; }
+    .step h3 { font-size: 24px; letter-spacing: -.02em; margin: 18px 0 8px; }
+    .step p { color: var(--muted); margin: 0; }
+
+    /* Privacy + FAQ */
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+    .plist { list-style: none; padding: 0; margin: 0; }
+    .plist li { display: flex; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+    .plist li::before { content: "✓"; color: var(--mint); font-weight: 700; }
+    details { border-bottom: 1px solid var(--line); padding: 20px 0; }
+    summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 19px; display: flex; justify-content: space-between; gap: 16px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--mint); font-size: 24px; line-height: 1; transition: transform .3s var(--ease); }
+    details[open] summary::after { transform: rotate(45deg); }
+    details p { color: var(--muted); margin: 12px 0 0; }
+
+    /* Final CTA */
+    .final { text-align: center; padding: 160px 0 120px; overflow: hidden; }
+    .final h2 { font-size: clamp(60px, 13vw, 210px); margin: 0 0 34px; }
+    .final .glow { position: absolute; left: 50%; top: 55%; width: 900px; height: 500px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(47,216,150,.35), transparent); filter: blur(40px); z-index: -1; }
+
+    footer { border-top: 1px solid var(--line); padding: 40px 0 60px; color: var(--dim); font-size: 14px; }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+    footer a { color: var(--muted); margin-right: 20px; text-decoration: none; }
+    footer a:hover { color: var(--fg); }
+
+    /* Reveal */
+    .rv { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+    .rv.in { opacity: 1; transform: none; }
+    .rv.d1 { transition-delay: .08s; } .rv.d2 { transition-delay: .16s; } .rv.d3 { transition-delay: .24s; }
+
+    @media (max-width: 980px) {
+      .hero .wrap, .lab, .split { grid-template-columns: 1fr; }
+      .stage { height: 560px; }
+      .result { position: static; }
+      .bento { grid-template-columns: 1fr 1fr; }
+      .t-wide, .t-mid { grid-column: span 2; } .t-sm { grid-column: span 1; } .t-tall { grid-row: auto; }
+      .steps { grid-template-columns: 1fr; }
+      .step, .step + .step { border-right: 0; border-bottom: 1px solid var(--line); padding: 28px 0; }
       nav .links a.hide-sm { display: none; }
+    }
+    @media (max-width: 600px) {
+      section { padding: 90px 0; }
+      .stage { height: 520px; }
+      .phone.p1 { width: 230px; top: 10px; }
+      .chip { font-size: 13px; padding: 10px 12px; }
+      .hero h1 { font-size: clamp(46px, 13vw, 64px); }
+      .phone.p2, .phone.p3 { display: none; }
+      .chip.c1 { left: 0; } .chip.c2 { right: 0; }
+      .bento { grid-template-columns: 1fr; }
+      .t-sm { grid-column: span 2; }
+      .t-chat > div, .t-map > div { max-width: none; }
+      .t-chat, .t-map { min-height: 560px; }
+      .bubbles { display: none; }
+      .t-chat .shot, .t-map .shot { right: 50%; margin-right: -115px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .rv { opacity: 1; transform: none; }
+      html { scroll-behavior: auto; }
     }
   </style>
 </head>
 <body>
-  <div class="hero">
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <nav id="nav" aria-label="Main">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/img/icon.png" alt="">AsraySplit</a>
+      <div class="links">
+        <a class="hide-sm" href="#try">Try it</a>
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="/support">Support</a>
+        <a class="pill" href="https://apps.apple.com/app/id6834583281">Get the app</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="gridlines" aria-hidden="true"></div>
     <div class="wrap">
       <div>
-        <nav style="padding-left:0" aria-label="Main">
-          <a class="brand" href="/" style="color:#fff"><img src="/img/icon.png" alt="">AsraySplit</a>
-          <div class="links"><a href="#how">How it works</a><a href="/support">Support</a></div>
-        </nav>
-        <h1>Split trip costs.<br>Stay friends.</h1>
-        <p class="lead">Add an expense in seconds, scan a receipt and tap who had what, and always know who owes whom — exact to the cent, in any currency, even offline.</p>
-        <a class="store" id="store" href="https://apps.apple.com/app/id6834583281">
-          <svg width="22" height="26" viewBox="0 0 17 20" aria-hidden="true"><path fill="#062a22" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
-          <span><small>Download on the</small>App Store</span>
-        </a>
+        <div class="eyebrow rv">For trips with friends · iPhone</div>
+        <h1 class="display rv d1"><span>Split the trip.</span><span class="grad">Not the friendship.</span></h1>
+        <p class="lead rv d2">Add an expense in seconds, scan the receipt and tap who had what. Everyone’s phone shows the same balances, exact to the cent, in any currency, even offline. Then settle up in the fewest payments.</p>
+        <div class="ctas rv d3">
+          <a class="store" href="https://apps.apple.com/app/id6834583281">
+            <svg width="22" height="26" viewBox="0 0 17 20" aria-hidden="true"><path fill="#03140e" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+            <span><small>Download on the</small>App Store</span>
+          </a>
+          <a class="ghost" href="#try">Split a receipt here ↓</a>
+        </div>
+        <div class="trust rv d3"><span><b>0¢</b> rounding drift</span><span><b>No</b> ads or tracking</span><span><b>Any</b> currency</span></div>
       </div>
-      <div class="phones">
-        <div class="phone back"><img src="/img/03-balances.jpg" alt="Balances and suggested payments"></div>
-        <div class="phone"><img src="/img/02-trip.jpg" alt="A trip with total spent and quick actions"></div>
+      <div class="stage" id="stage" aria-hidden="true">
+        <div class="stack" id="stack">
+          <div class="phone p2"><img src="/img/05-chat.jpg" alt=""></div>
+          <div class="phone p3"><img src="/img/03-balances.jpg" alt=""></div>
+          <div class="phone p1"><img src="/img/02-trip.jpg" alt=""></div>
+        </div>
+        <div class="chip c1"><span class="dot" style="background:#5e5ce6">M</span><span>Maya paid €186.40<small>Taberna da Rua · split 4 ways</small></span></div>
+        <div class="chip c2"><span class="dot" style="background:#0b7f57">✓</span><span>Everyone’s even<small>3 payments, not 6</small></span></div>
+        <div class="chip c3"><span class="dot" style="background:#ff9f0a">₩</span><span>₩38,000 → €25.84<small>rate saved on the expense</small></span></div>
       </div>
+    </div>
+  </header>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="track" id="track">
+      <span>Lisbon<b>€</b></span><span>Tokyo<b>¥</b></span><span>Bangkok<b>฿</b></span><span>Mexico City<b>MX$</b></span><span>London<b>£</b></span><span>Seoul<b>₩</b></span><span>Zürich<b>CHF</b></span><span>Mumbai<b>₹</b></span><span>Istanbul<b>₺</b></span><span>Bali<b>Rp</b></span><span>New York<b>$</b></span><span>Cape Town<b>R</b></span>
     </div>
   </div>
 
-  <section>
+  <section id="try">
     <div class="wrap">
-      <h2>Built for trips with friends</h2>
-      <p class="sub">Everything a group needs from the first booking to the last payment — without a spreadsheet.</p>
-      <div class="grid">
-        <div class="card"><div class="em">🎯</div><h3>Exact to the cent</h3><p>Every amount is stored as whole cents, so balances always add up. No rounding drift, ever.</p></div>
-        <div class="card"><div class="em">🧾</div><h3>Scan receipts</h3><p>Read a receipt on your iPhone, check the items, tap who had what, and split tax and tip fairly.</p></div>
-        <div class="card"><div class="em">🌍</div><h3>Any currency</h3><p>Each trip has its own currency. Spend in another one and it converts at the rate saved on that expense.</p></div>
-        <div class="card"><div class="em">✈️</div><h3>Works offline</h3><p>Add expenses on a plane or abroad. They sync when you're back online, and nobody's edit gets overwritten.</p></div>
-        <div class="card"><div class="em">🤝</div><h3>Settle up simply</h3><p>See the fewest payments needed to get everyone even, then record them when they happen.</p></div>
-        <div class="card"><div class="em">💬</div><h3>The whole trip in one place</h3><p>Invite with a link, QR code or 8-letter code. Chat, share photos, and find each other on the map.</p></div>
+      <div class="head rv">
+        <div class="eyebrow">The receipt test</div>
+        <h2 class="display">Tap who had what.<br><span class="grad">Watch it add up.</span></h2>
+        <p>This is the same splitting AsraySplit does: whole cents, leftover pennies handed out fairly, and a total that always matches the receipt. Try to break it.</p>
+      </div>
+      <div class="lab">
+        <div class="panel receipt rv">
+          <h3>Taberna da Rua</h3>
+          <div class="meta">LISBON · TABLE 7 · 21:42</div>
+          <div id="items"></div>
+          <div class="tiprow"><span>Add a 10% tip, split by what each person had</span><button class="toggle" id="tip" role="switch" aria-checked="true" aria-label="Add a 10% tip"></button></div>
+        </div>
+        <div class="panel result rv d1" aria-live="polite">
+          <h3>Each person’s share</h3>
+          <div class="meta">MAYA PAID THE BILL</div>
+          <div id="people"></div>
+          <div class="sum"><span style="color:var(--muted)">Receipt total</span><span class="total" id="total">€0.00</span></div>
+          <div class="check" id="check">✓ shares add up to the cent</div>
+          <p class="fine">No floating-point maths: amounts are whole cents, and any leftover cent goes to the people with the biggest remainders, so the shares always add up to the receipt.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="how" style="padding-top:0">
+  <section id="features" style="padding-top:20px">
     <div class="wrap">
-      <h2>How it works</h2>
-      <p class="sub">From the first coffee to the last payment, in three steps.</p>
-      <div class="steps">
-        <div class="step"><h3>Start a trip</h3><p>Create a trip, pick its currency, and invite friends with a link, QR code or 8-letter code.</p></div>
-        <div class="step"><h3>Add as you go</h3><p>Log an expense in seconds or scan the receipt and tap who had what. Works offline too.</p></div>
-        <div class="step"><h3>Settle up</h3><p>See exactly who owes whom and the fewest payments to get everyone even. Record them when they happen.</p></div>
+      <div class="head rv">
+        <div class="eyebrow">Everything the trip needs</div>
+        <h2 class="display">One app for<br><span class="grad">the whole trip.</span></h2>
+        <p>Money first, then everything that usually ends up spread across five group chats and a spreadsheet.</p>
+      </div>
+      <div class="bento">
+        <div class="tile t-wide rv">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+          <h3>Every phone shows the same numbers.</h3>
+          <p>Balances are worked out on the server from every expense, never pieced together on one phone, so the group can’t drift out of sync.</p>
+          <div class="ledger">
+            <div><span>Jordan owes you</span><b>€46.45</b></div>
+            <div><span>Sam owes you</span><b>€36.10</b></div>
+            <div><span>You owe Maya</span><b>€190.40</b></div>
+          </div>
+        </div>
+        <div class="tile t-sm rv d1">
+          <div class="eyebrow">Rounding drift</div>
+          <div class="display big grad">0¢</div>
+          <p>Every amount is stored as whole cents.</p>
+        </div>
+        <div class="tile t-mid t-chat rv">
+          <div>
+            <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div>
+            <h3>A group chat that feels like Messages.</h3>
+            <p>Tapbacks, photos, your location and announcements, right next to the expenses.</p>
+            <div class="bubbles"><span>Dinner was so good 🔥</span><span class="me">Put it in the app, split four ways</span></div>
+          </div>
+          <img class="shot" src="/img/05-chat.jpg" alt="The trip chat" loading="lazy">
+        </div>
+        <div class="tile t-mid t-map rv d1">
+          <div>
+            <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg></div>
+            <h3>The plan, on a map.</h3>
+            <p>Paste the itinerary from anywhere. It’s turned into days, pinned on the map, and you get a heads-up before each stop.</p>
+          </div>
+          <img class="shot" src="/img/08-map.jpg" alt="The trip map" loading="lazy">
+        </div>
+        <div class="tile t-sm rv">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h3"/></svg></div>
+          <h3>Scan receipts.</h3>
+          <p>Read on your iPhone. Check the items, tap who had what.</p>
+        </div>
+        <div class="tile t-sm rv d1">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l3-8 4 16 3-8h7"/></svg></div>
+          <h3>Works offline.</h3>
+          <p>Add on a plane. It syncs when you land, and nobody’s edit gets overwritten.</p>
+          <div class="sync"><div>✈️ queued<b>3</b></div><div>📶 synced<b>3</b></div></div>
+        </div>
+        <div class="tile t-sm rv d2">
+          <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v12H3zM3 7l3-3h12l3 3M10 12h4"/></svg></div>
+          <h3>Photos, filed.</h3>
+          <p>One shared album with folders, and edits that save straight to your camera roll.</p>
+        </div>
       </div>
     </div>
   </section>
 
   <section style="padding-top:0">
     <div class="wrap">
-      <h2>See it in action</h2>
-      <p class="sub">Your trips, what's been spent, who owes whom, and adding an expense.</p>
-      <div class="shots">
-        <figure style="margin:0"><img src="/img/01-trips.jpg" alt="Trips list" loading="lazy"><figcaption>All your trips</figcaption></figure>
-        <figure style="margin:0"><img src="/img/02-trip.jpg" alt="Trip overview" loading="lazy"><figcaption>Spending at a glance</figcaption></figure>
-        <figure style="margin:0"><img src="/img/03-balances.jpg" alt="Balances" loading="lazy"><figcaption>Who owes whom</figcaption></figure>
-        <figure style="margin:0"><img src="/img/04-add-expense.jpg" alt="Add expense" loading="lazy"><figcaption>Add in seconds</figcaption></figure>
+      <div class="head rv">
+        <div class="eyebrow">How it works</div>
+        <h2 class="display">Three steps.<br><span class="grad">Zero spreadsheets.</span></h2>
+      </div>
+      <div class="steps">
+        <div class="step rv"><div class="n display">01</div><h3>Start a trip</h3><p>Pick the currency and invite friends with a link, a QR code or an 8-letter code. They don’t need an account first.</p></div>
+        <div class="step rv d1"><div class="n display">02</div><h3>Add as you go</h3><p>Log an expense in seconds or scan the receipt. Split it evenly, by shares, or item by item.</p></div>
+        <div class="step rv d2"><div class="n display">03</div><h3>Settle up</h3><p>See the fewest payments to get everyone even. Pay however you like, then record it with one tap.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="privacy">
-    <div class="wrap">
-      <h2>Private by design</h2>
-      <ul>
-        <li>Trips are visible only to the people you invite.</li>
-        <li>Receipts are read on your iPhone. No ads, no tracking.</li>
-        <li>Location is shared only when you turn it on for a trip, and only while the app is open.</li>
-        <li>Export everything or delete your account from Settings at any time.</li>
-      </ul>
-      <p><a href="/privacy">Read the privacy policy →</a></p>
+  <section style="padding-top:0">
+    <div class="wrap split">
+      <div class="rv">
+        <div class="eyebrow">Private by design</div>
+        <h2 class="display" style="font-size:clamp(36px,4.4vw,60px);margin:16px 0 26px">Your trip is<br>your business.</h2>
+        <ul class="plist">
+          <li>Trips are visible only to the people you invite.</li>
+          <li>Receipts are read on your iPhone. No ads, no tracking.</li>
+          <li>Location is shared only when you turn it on for a trip.</li>
+          <li>Export everything or delete your account from Settings at any time.</li>
+        </ul>
+        <p style="margin-top:22px"><a href="/privacy" style="color:var(--mint)">Read the privacy policy →</a></p>
+      </div>
+      <div class="rv d1">
+        <div class="eyebrow">Questions</div>
+        <h2 class="display" style="font-size:clamp(36px,4.4vw,60px);margin:16px 0 14px">Good questions.</h2>
+        <details open><summary>Does it move money?</summary><p>No. AsraySplit keeps track of who owes whom. You pay however you like and record the payment in the app.</p></details>
+        <details><summary>Do my friends need the app?</summary><p>To see balances on their own phone, yes, and an invite link opens your trip once they’ve installed it. You can also add people without an account and track their share yourself.</p></details>
+        <details><summary>What if we spend in different currencies?</summary><p>Each trip has one currency for balances. Expenses in other currencies are converted at the rate saved on that expense, so the numbers never shift later.</p></details>
+        <details><summary>What if two of us edit the same expense?</summary><p>Every change is checked against the latest version on the server. If someone else got there first, you see their change instead of silently overwriting it.</p></details>
+        <p style="margin-top:22px"><a href="/support" style="color:var(--mint)">More answers in Support →</a></p>
+      </div>
     </div>
   </section>
 
-  <section>
+  <section class="final">
+    <div class="glow" aria-hidden="true"></div>
     <div class="wrap">
-      <h2>Questions?</h2>
-      <div class="faq">
-        <div class="card"><h3>Does it move money?</h3><p>No. AsraySplit tracks who owes whom. You pay however you like and record the payment in the app.</p></div>
-        <div class="card"><h3>Do my friends need the app?</h3><p>To see balances on their own phone, yes. You can also add travelers without an account and track their share yourself.</p></div>
-        <div class="card"><h3>What if we use different currencies?</h3><p>Each trip has one currency for balances. Expenses in others are converted at the rate saved on that expense.</p></div>
-        <div class="card"><h3>Is my data private?</h3><p>Trips are visible only to the people you invite, with no ads or tracking. Export or delete your data any time.</p></div>
+      <div class="eyebrow rv">Your next trip starts here</div>
+      <h2 class="display grad rv d1">Go.</h2>
+      <div class="ctas rv d2" style="justify-content:center">
+        <a class="store" href="https://apps.apple.com/app/id6834583281">
+          <svg width="22" height="26" viewBox="0 0 17 20" aria-hidden="true"><path fill="#03140e" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+          <span><small>Download on the</small>App Store</span>
+        </a>
       </div>
-      <p><a href="/support">More answers in Support →</a></p>
     </div>
   </section>
 
   <footer>
     <div class="wrap">
-      <a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:asray@the-brik.com">Contact</a>
-      <p>© 2026 Asray Gopa. Apple, the Apple logo and App Store are trademarks of Apple Inc.</p>
+      <div><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:asray@the-brik.com">Contact</a></div>
+      <div>© 2026 Asray Gopa. Apple, the Apple logo and App Store are trademarks of Apple Inc.</div>
     </div>
   </footer>
+
+  <script>
+  (() => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Sticky nav border
+    const nav = document.getElementById('nav');
+    addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 10), { passive: true });
+
+    // Seamless marquee: duplicate the track once.
+    const track = document.getElementById('track');
+    track.innerHTML += track.innerHTML;
+
+    // Scroll reveal
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
+    document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+    // 3D tilt on the phone stack
+    const stage = document.getElementById('stage'), stack = document.getElementById('stack');
+    if (!reduce && matchMedia('(pointer: fine)').matches) {
+      addEventListener('pointermove', e => {
+        const r = stage.getBoundingClientRect();
+        const x = (e.clientX - (r.left + r.width / 2)) / innerWidth, y = (e.clientY - (r.top + r.height / 2)) / innerHeight;
+        stack.style.transform = `rotateY(${x * 16}deg) rotateX(${-y * 10}deg)`;
+      }, { passive: true });
+    }
+
+    // Spotlight on bento tiles
+    document.querySelectorAll('.tile').forEach(t => t.addEventListener('pointermove', e => {
+      const r = t.getBoundingClientRect();
+      t.style.setProperty('--mx', `${e.clientX - r.left}px`); t.style.setProperty('--my', `${e.clientY - r.top}px`);
+    }));
+
+    // The receipt test: integer cents, largest-remainder rounding.
+    const people = [
+      { id: 'm', name: 'Maya', color: '#5e5ce6' }, { id: 'y', name: 'You', color: '#0a84ff' },
+      { id: 'j', name: 'Jordan', color: '#ff375f' }, { id: 's', name: 'Sam', color: '#ac8e68' },
+    ];
+    const items = [
+      { name: 'Bacalhau à Brás', cents: 1850, who: ['m', 'y'] },
+      { name: 'Grilled sardines', cents: 1590, who: ['j'] },
+      { name: 'Vinho Verde (bottle)', cents: 2400, who: ['m', 'y', 'j', 's'] },
+      { name: 'Pastéis de nata ×3', cents: 780, who: ['y', 's', 'j'] },
+      { name: 'Polvo à lagareiro', cents: 2690, who: ['s'] },
+    ];
+    let tip = true;
+    const fmt = c => '€' + (c / 100).toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // Split `total` cents by integer weights; leftover cents go to the largest remainders (ties: list order).
+    function allocate(total, weights) {
+      const sum = weights.reduce((a, b) => a + b, 0);
+      if (sum === 0) return weights.map(() => 0);
+      const base = weights.map(w => Math.floor(total * w / sum));
+      let left = total - base.reduce((a, b) => a + b, 0);
+      const order = weights.map((w, i) => ({ i, r: (total * w) % sum })).sort((a, b) => b.r - a.r || a.i - b.i);
+      for (let k = 0; left > 0; k++, left--) base[order[k % order.length].i]++;
+      return base;
+    }
+
+    const itemsEl = document.getElementById('items'), peopleEl = document.getElementById('people');
+    function renderItems() {
+      itemsEl.innerHTML = '';
+      items.forEach((it, idx) => {
+        const row = document.createElement('div'); row.className = 'item';
+        row.innerHTML = `<span class="name"></span><span class="price">${fmt(it.cents)}</span><div class="who" role="group"></div>`;
+        row.querySelector('.name').textContent = it.name;
+        row.querySelector('.who').setAttribute('aria-label', `Who had ${it.name}`);
+        people.forEach(p => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.setAttribute('aria-pressed', it.who.includes(p.id));
+          b.innerHTML = `<i style="background:${p.color}">${p.name[0]}</i>${p.name}`;
+          b.addEventListener('click', () => {
+            const on = it.who.includes(p.id);
+            if (on && it.who.length === 1) { b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], 220); return; }
+            it.who = on ? it.who.filter(x => x !== p.id) : [...it.who, p.id];
+            b.setAttribute('aria-pressed', !on); compute();
+          });
+          row.querySelector('.who').appendChild(b);
+        });
+        itemsEl.appendChild(row);
+      });
+    }
+
+    const shown = {};
+    function tween(el, key, to) {
+      const from = shown[key] ?? 0; shown[key] = to;
+      if (reduce || from === to) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), d = 500;
+      const step = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+
+    function compute() {
+      const owed = Object.fromEntries(people.map(p => [p.id, 0]));
+      items.forEach(it => {
+        const shares = allocate(it.cents, it.who.map(() => 1));
+        it.who.forEach((id, k) => owed[id] += shares[k]);
+      });
+      const subtotal = items.reduce((a, it) => a + it.cents, 0);
+      const tipCents = tip ? Math.round(subtotal * 0.10) : 0;
+      if (tipCents) {
+        const t = allocate(tipCents, people.map(p => owed[p.id]));
+        people.forEach((p, k) => owed[p.id] += t[k]);
+      }
+      const total = subtotal + tipCents, max = Math.max(...people.map(p => owed[p.id]), 1);
+      if (!peopleEl.children.length) {
+        people.forEach(p => {
+          const r = document.createElement('div'); r.className = 'row';
+          r.innerHTML = `<span class="av" style="background:${p.color}">${p.name[0]}</span><div class="bar"><span>${p.name}${p.id === 'm' ? ' <span style="color:var(--dim)">· paid</span>' : ''}</span><div><span style="background:${p.color};width:0"></span></div></div><span class="amt" id="amt-${p.id}">€0.00</span>`;
+          peopleEl.appendChild(r);
+        });
+      }
+      people.forEach((p, k) => {
+        tween(document.getElementById('amt-' + p.id), p.id, owed[p.id]);
+        peopleEl.children[k].querySelector('.bar div span').style.width = (owed[p.id] / max * 100) + '%';
+      });
+      tween(document.getElementById('total'), 'total', total);
+      const sum = people.reduce((a, p) => a + owed[p.id], 0);
+      document.getElementById('check').textContent = sum === total ? `✓ ${people.map(p => fmt(owed[p.id])).join(' + ')} = ${fmt(total)}` : '✗ mismatch';
+    }
+
+    const tipBtn = document.getElementById('tip');
+    tipBtn.addEventListener('click', () => { tip = !tip; tipBtn.setAttribute('aria-checked', tip); compute(); });
+    renderItems(); compute();
+  })();
+  </script>
 </body>
 </html>
