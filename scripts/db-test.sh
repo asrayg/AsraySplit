@@ -3,6 +3,7 @@
 #
 #   scripts/db-test.sh            # uses Homebrew/PATH postgres + pgTAP, no Docker needed
 #   DB_TEST_KEEP=1 scripts/db-test.sh   # leave the cluster running for debugging
+#   DB_FUZZ_SEQUENCES=200 scripts/db-test.sh   # also run 200 randomized multi-phone trip sequences
 #
 # CI uses the real Supabase stack instead (`supabase start && supabase test db`); this script
 # exists so the database suite also runs on machines without Docker.
@@ -47,4 +48,9 @@ for test in "$ROOT"/supabase/tests/*_test.sql; do
     echo "ok   $(basename "$test") ($(grep -c '^ok' <<<"$out") assertions)"
   fi
 done
+# Randomized multi-phone trip scenarios (scripts/fuzz/trip_fuzz.py). DB_FUZZ_SEQUENCES=0 skips them.
+if [[ "${DB_FUZZ_SEQUENCES:-0}" != 0 ]]; then
+  python3 "$ROOT/scripts/fuzz/trip_fuzz.py" --dsn "host=$WORK port=$PORT dbname=$DB user=postgres" \
+    --seed "${DB_FUZZ_SEED:-1}" --sequences "$DB_FUZZ_SEQUENCES" --steps "${DB_FUZZ_STEPS:-40}" || failed=1
+fi
 exit $failed
