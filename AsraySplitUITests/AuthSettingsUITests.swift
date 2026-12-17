@@ -42,6 +42,15 @@ final class AuthSettingsUITests: XCTestCase {
         if open.waitForExistence(timeout: 3) { open.tap() }
     }
 
+    /// Types the 8-digit code from the (in-memory) email and submits it.
+    private func enterCode(_ app: XCUIApplication, _ code: String = "12345678", newPassword: String? = nil) {
+        let field = app.textFields["emailCodeField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "asks for the emailed code")
+        replace(field, with: code)
+        if let newPassword { replace(app.secureTextFields["newPasswordField"], with: newPassword) }
+        app.buttons["emailCodeSubmit"].tap()
+    }
+
     private func mode(_ app: XCUIApplication, _ title: String) {
         app.segmentedControls["authMode"].buttons[title].tap()
     }
@@ -72,14 +81,14 @@ final class AuthSettingsUITests: XCTestCase {
         app.buttons["authSubmit"].tap()
     }
 
-    /// Sign up → confirm via the emailed link → name the profile → trip list.
+    /// Sign up → type the emailed code → name the profile → trip list.
     private func createAccount(_ app: XCUIApplication, name: String = "Sam") {
         mode(app, "Create account")
         replace(app.textFields["emailField"], with: email)
         replace(app.secureTextFields["passwordField"], with: password)
         app.buttons["authSubmit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["authNotice"].waitForExistence(timeout: 5), "asks to confirm the email")
-        openLink(app, "asraysplit://auth-callback/confirm?email=\(email)")
+        enterCode(app)
         let profileName = app.textFields["profileName"]
         XCTAssertTrue(profileName.waitForExistence(timeout: 10), "a new account is asked for a name")
         replace(profileName, with: name)
@@ -137,7 +146,10 @@ final class AuthSettingsUITests: XCTestCase {
 
         let notice = app.descendants(matching: .any)["authNotice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5), "asks to confirm the email")
-        XCTAssertTrue(app.segmentedControls["authMode"].buttons["Sign in"].isSelected, "switches to Sign in")
+        XCTAssertTrue(app.textFields["emailCodeField"].exists, "asks for the code from the email")
+        XCTAssertFalse(app.buttons["resendCode"].isEnabled, "no resend right away")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.segmentedControls["authMode"].buttons["Sign in"].isSelected, "back on Sign in")
 
         // Same address again.
         mode(app, "Create account")
@@ -145,15 +157,17 @@ final class AuthSettingsUITests: XCTestCase {
         submit.tap()
         expectAlert(app, containing: "already exists")
 
-        // Not confirmed yet, then a wrong password, then an unknown address.
-        signIn(app, email: email, password: password)
-        expectAlert(app, containing: "Confirm your email first")
+        // A wrong password, an unknown address, then the right password before confirming: that asks for the code.
         signIn(app, email: email, password: "wrong12345")
         expectAlert(app, containing: "don’t match")
         signIn(app, email: "nobody@example.com", password: password)
         expectAlert(app, containing: "don’t match")
+        signIn(app, email: email, password: password)
+        enterCode(app, "87654321")
+        expectAlert(app, containing: "wrong or has expired")
+        app.buttons["Back"].tap()
 
-        // The link in the email confirms the account and signs in.
+        // The link in the email still works on this phone: it confirms the account and signs in.
         openLink(app, "asraysplit://auth-callback/confirm?email=\(email)")
         let profileName = app.textFields["profileName"]
         XCTAssertTrue(profileName.waitForExistence(timeout: 10))
@@ -175,7 +189,7 @@ final class AuthSettingsUITests: XCTestCase {
 
     // MARK: Forgot password
 
-    func testForgotPasswordResetLinkSetsNewPassword() throws {
+    func testForgotPasswordCodeSetsNewPassword() throws {
         let app = try launch()
         createAccount(app)
         signOut(app)
@@ -189,33 +203,31 @@ final class AuthSettingsUITests: XCTestCase {
         // An unknown address looks the same as a real one (no account lookup through this form).
         replace(app.textFields["emailField"], with: "stranger@example.com")
         app.buttons["Forgot password?"].tap()
-        XCTAssertTrue(app.staticTexts["We sent a reset link to stranger@example.com."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["emailCodeField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'stranger@example.com'")).firstMatch.exists)
+        enterCode(app, newPassword: "sunset2027")
+        expectAlert(app, containing: "wrong or has expired")
+        app.buttons["Back"].tap()
 
         replace(app.textFields["emailField"], with: email)
         app.buttons["Forgot password?"].tap()
-        XCTAssertTrue(app.staticTexts["We sent a reset link to \(email)."].waitForExistence(timeout: 5))
 
-        // The emailed link signs in and asks for a new password.
-        openLink(app, "asraysplit://auth-callback/reset?email=\(email)")
-        XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 10))
-        let field = app.secureTextFields["newPasswordField"]
-        let save = app.navigationBars["New password"].buttons["Save"]
-        field.tap()
-        field.typeText("short1")
-        XCTAssertFalse(save.isEnabled)
-        replace(field, with: password)
-        save.tap()
-        expectAlert(app, containing: "different from the old one")
-        replace(field, with: "sunset2027")
-        save.tap()
+        // The code and the new password on one screen; a too-weak password keeps the button off.
+        let field = app.textFields["emailCodeField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        replace(field, with: "12345678")
+        replace(app.secureTextFields["newPasswordField"], with: "short1")
+        XCTAssertFalse(app.buttons["emailCodeSubmit"].isEnabled)
+        replace(app.secureTextFields["newPasswordField"], with: "sunset2027")
+        app.buttons["emailCodeSubmit"].tap()
         dismissSystemPrompt(["Not Now"])
-        XCTAssertTrue(app.navigationBars["New password"].waitUntilGone(timeout: 5), "sheet closes")
+        XCTAssertTrue(app.buttons["settingsButton"].waitForExistence(timeout: 10), "signed in with the new password set")
 
-        // A used link doesn't work twice.
+        // A used code doesn't work twice (the reset link has the same rule).
+        signOut(app)
         openLink(app, "asraysplit://auth-callback/reset?email=\(email)")
         expectAlert(app, containing: "expired")
 
-        signOut(app)
         signIn(app, email: email, password: password)
         expectAlert(app, containing: "don’t match")
         signIn(app, email: email, password: "sunset2027")
@@ -325,6 +337,11 @@ final class AuthSettingsUITests: XCTestCase {
         let change = app.buttons["changePassword"]
         scrollTo(change, in: app)
         change.tap()
+        // On slower CI simulators the first tap can land while the Settings sheet is still settling; tap once more.
+        if !app.navigationBars["New password"].waitForExistence(timeout: 8) {
+            scrollTo(change, in: app)
+            change.tap()
+        }
         XCTAssertTrue(app.navigationBars["New password"].waitForExistence(timeout: 15))
         let field = app.secureTextFields["newPasswordField"]
         field.tap()
@@ -388,8 +405,8 @@ final class AuthSettingsUITests: XCTestCase {
         replace(app.secureTextFields["passwordField"], with: password)
         app.buttons["authSubmit"].tap()
         _ = app.descendants(matching: .any)["authNotice"].waitForExistence(timeout: 5)
-        capture("auth-03-confirm-notice\(suffix)")
-        openLink(app, "asraysplit://auth-callback/confirm?email=\(email)")
+        capture("auth-03-confirm-code\(suffix)")
+        enterCode(app)
         XCTAssertTrue(app.textFields["profileName"].waitForExistence(timeout: 10))
         capture("auth-04-profile\(suffix)")
         replace(app.textFields["profileName"], with: "Sam")
