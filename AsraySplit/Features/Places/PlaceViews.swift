@@ -94,7 +94,9 @@ struct PlaceResultsStrip: View {
     private var summary: String {
         switch model.phase {
         case .loading: String(localized: "Searching…")
-        case .loaded: model.category.map { "\(model.results.count) \($0.title.lowercased())" } ?? String(localized: "\(model.results.count) places")
+        case .loaded:
+            model.results.count == 1 ? String(localized: "1 result")
+                : model.category.map { "\(model.results.count) \($0.title.lowercased())" } ?? String(localized: "\(model.results.count) places")
         default: model.category?.title ?? String(localized: "Search")
         }
     }

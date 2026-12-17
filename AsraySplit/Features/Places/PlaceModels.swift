@@ -209,9 +209,12 @@ enum PlaceDistance {
 enum PlaceSorting {
     /// Nearest first; ties (or places at the same spot) by name so the order never jumps around.
     static func byDistance(_ places: [PlaceResult], from origin: CLLocation) -> [PlaceResult] {
-        places.map { ($0, $0.location.distance(from: origin)) }
-            .sorted { $0.1 == $1.1 ? $0.0.name.localizedCaseInsensitiveCompare($1.0.name) == .orderedAscending : $0.1 < $1.1 }
-            .map(\.0)
+        let measured: [(place: PlaceResult, meters: CLLocationDistance)] = places.map { ($0, $0.location.distance(from: origin)) }
+        let sorted = measured.sorted { (a, b) -> Bool in
+            if a.meters != b.meters { return a.meters < b.meters }
+            return a.place.name.localizedCaseInsensitiveCompare(b.place.name) == .orderedAscending
+        }
+        return sorted.map { $0.place }
     }
 
     /// Drops repeats (same name at the same spot), keeping the first.
