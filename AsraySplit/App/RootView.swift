@@ -89,6 +89,7 @@ struct MainView: View {
             case .join(let secret): JoinTripView(secret: secret)
             case .createTrip: TripEditorView(existing: nil)
             case .addExpense(let trip): ExpenseEditorView(tripID: trip, editing: nil)
+            case .addExpensePrefilled(let trip, let prefill): ExpenseEditorView(tripID: trip, editing: nil, prefill: prefill)
             case .scanReceipt(let trip): ScanReceiptView(initialTripID: trip)
             case .reviewScan(let trip, let job): ScanReceiptView(initialTripID: trip, initialJobID: job)
             case .settleUp(let trip, let transfer): SettleUpView(tripID: trip, suggestion: transfer)

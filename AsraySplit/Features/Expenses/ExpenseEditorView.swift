@@ -8,6 +8,8 @@ struct ExpenseEditorView: View {
     let tripID: TripID
     let editing: Expense?
     var duplicating: Expense?
+    /// Fills in a new expense (not used when editing or duplicating).
+    var prefill: ExpensePrefill?
 
     @State private var model: ExpenseEditorModel?
     @State private var saving = false
@@ -36,7 +38,9 @@ struct ExpenseEditorView: View {
     private func setUp() async {
         guard model == nil, let trip = store.trip(tripID) else { return }
         let defaults = try? await store.local.value(DefaultSplit.self, forKey: ExpenseEditorModel.defaultsKey(tripID))
-        model = ExpenseEditorModel(trip: trip, editing: editing, duplicating: duplicating, defaults: defaults, me: store.me(in: trip)?.id)
+        let editorModel = ExpenseEditorModel(trip: trip, editing: editing, duplicating: duplicating, defaults: defaults, me: store.me(in: trip)?.id)
+        if let prefill, editing == nil, duplicating == nil { editorModel.apply(prefill) }
+        model = editorModel
     }
 
     @ViewBuilder
