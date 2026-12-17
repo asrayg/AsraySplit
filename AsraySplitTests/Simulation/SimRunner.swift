@@ -30,6 +30,19 @@ final class SimRunner {
     private var owedLostNotice: Set<Int> = []
     /// What each phone showed as lost at the last check (kept after teardown for tests).
     private(set) var lostReports: [Int: [LostTripChanges]] = [:]
+    /// Unsynced changes each phone held for the trip the last time it still showed the trip.
+    private var queuedWhileVisible: [Int: Int] = [:]
+
+    /// If the trip just disappeared from a phone that still held unsynced changes, that phone owes a notice.
+    private func observe(_ index: Int) async {
+        let phone = phones[index]
+        if phone.store.trip(tripID) != nil {
+            queuedWhileVisible[index] = ((try? await phone.store.local.operations()) ?? []).filter { $0.tripID == tripID }.count
+        } else {
+            if (queuedWhileVisible[index] ?? 0) > 0 { owedLostNotice.insert(index) }
+            queuedWhileVisible[index] = 0
+        }
+    }
 
     init(config: SimConfig, seed: UInt64) {
         self.config = config
@@ -44,6 +57,8 @@ final class SimRunner {
         do { try await setUp() } catch { return ["setup: \(error)"] }
         for (index, step) in config.steps.enumerated() {
             await perform(step)
+            if case .leave(let p) = step, phones[p].store.trip(tripID) == nil { queuedWhileVisible[p] = 0 } // chose to leave
+            for index in phones.indices { await observe(index) }
             await syncMembership()
             stepsRun += 1
             if quiesceEvery > 0, (index + 1) % quiesceEvery == 0 { await quiesceAndCheck(label: "mid@\(index + 1)") }
@@ -98,17 +113,14 @@ final class SimRunner {
         let serverIDs = Set(await server.expenses.keys)
         for gone in members.subtracting(now) {
             for (id, phone) in created where phone == gone && !serverIDs.contains(id) { cancelled.insert(id) }
-            let queued = ((try? await phones[gone].store.local.operations()) ?? []).filter { $0.tripID == tripID }
-            if !queued.isEmpty { owedLostNotice.insert(gone) }
         }
-        owedLostNotice.subtract(now.subtracting(members)) // rejoined before hearing about it: the changes may still go through
         members = now
     }
 
     /// A phone that was removed but hasn't heard yet can still save locally; those can never arrive.
     private func markCreated(_ id: ExpenseID, by phone: Int) {
         created[id] = phone
-        if !members.contains(phone) { cancelled.insert(id); owedLostNotice.insert(phone) }
+        if !members.contains(phone) { cancelled.insert(id) }
     }
 
     private func nextTitle() -> String { counter += 1; return "E\(counter)" }
@@ -416,8 +428,10 @@ final class SimRunner {
         for round in 0..<8 {
             var outstanding = 0
             for (index, phone) in phones.enumerated() {
+                await observe(index)
                 await phone.store.sync.drain(force: true)
                 await phone.store.syncNow()
+                await observe(index)
                 await phone.chat.refresh(tripID: tripID)
                 await phone.photos.sync(tripIDs: [tripID], allowCellular: true)
                 for operation in phone.store.problemOperations {
@@ -442,8 +456,9 @@ final class SimRunner {
             }
             if outstanding == 0, round > 0 { break }
         }
-        for phone in phones {
+        for (index, phone) in phones.enumerated() {
             await phone.store.syncNow()
+            await observe(index)
             await phone.chat.refresh(tripID: tripID)
             await phone.photos.sync(tripIDs: [tripID], allowCellular: true)
         }
