@@ -81,7 +81,7 @@ struct AlarmEditorView: View {
                                 } label: {
                                     HStack {
                                         Avatar(name: name, size: 28)
-                                        Text(member.userId == store.currentUserID ? String(localized: "\(name) (you)") : name)
+                                        Text(member.userId != store.currentUserID || name.localizedCaseInsensitiveCompare(String(localized: "You")) == .orderedSame ? name : String(localized: "\(name) (you)"))
                                             .foregroundStyle(Color.primary)
                                         Spacer()
                                         if selected { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
