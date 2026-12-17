@@ -102,4 +102,55 @@ final class InMemoryAuthTests: XCTestCase {
             XCTAssertEqual(url.host, config.inviteHost)
         }
     }
+
+    // MARK: Emailed codes (work on any device, unlike the PKCE link)
+
+    func testConfirmationCodeConfirmsOnceAndSignsIn() async throws {
+        let auth = backend()
+        _ = try await auth.signUp(email: "kai@example.com", password: "harbor2028")
+        let wrong = await code { try await auth.verifyEmailCode("00000000", email: "kai@example.com", purpose: .signUp) }
+        XCTAssertEqual(wrong, "otp_expired")
+        try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: " Kai@Example.com ", purpose: .signUp)
+        let state = await auth.currentState()
+        XCTAssertEqual(state.email, "kai@example.com")
+        try await auth.signOut()
+        let again = await code { try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: "kai@example.com", purpose: .signUp) }
+        XCTAssertEqual(again, "otp_expired", "a confirmation code is single-use")
+        try await auth.signIn(email: "kai@example.com", password: "harbor2028")
+    }
+
+    func testResetCodeNeedsARequestAndWorksOnce() async throws {
+        let auth = backend()
+        _ = try await auth.signUp(email: "kai@example.com", password: "harbor2028")
+        try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: "kai@example.com", purpose: .signUp)
+        try await auth.signOut()
+
+        let unrequested = await code { try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: "kai@example.com", purpose: .passwordReset) }
+        XCTAssertEqual(unrequested, "otp_expired")
+        try await auth.sendPasswordReset(to: "kai@example.com")
+        try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: "kai@example.com", purpose: .passwordReset)
+        try await auth.updatePassword("lantern2029")
+        try await auth.signOut()
+        let reused = await code { try await auth.verifyEmailCode(InMemoryBackend.testEmailCode, email: "kai@example.com", purpose: .passwordReset) }
+        XCTAssertEqual(reused, "otp_expired")
+        try await auth.signIn(email: "kai@example.com", password: "lantern2029")
+    }
+
+    func testResendNeedsAPlausibleAddress() async {
+        let auth = backend()
+        let bad = await code { try await auth.resendConfirmation(to: "nope") }
+        XCTAssertEqual(bad, "invalid_email")
+    }
+
+    // MARK: Join box
+
+    func testJoinBoxAcceptsCodesAndPastedInviteLinks() {
+        let host = "asraysplit.asraygopa.com"
+        XCTAssertEqual(TripsHomeView.inviteSecret(from: "ABCD-EFGH", inviteHost: host), "ABCD-EFGH")
+        XCTAssertEqual(TripsHomeView.inviteSecret(from: "https://asraysplit.asraygopa.com/join/AbCdEfGh12345678", inviteHost: host), "AbCdEfGh12345678")
+        XCTAssertEqual(TripsHomeView.inviteSecret(from: "asraysplit://join/AbCdEfGh12345678", inviteHost: host), "AbCdEfGh12345678")
+        XCTAssertNil(TripsHomeView.inviteSecret(from: "https://example.com/join/AbCdEfGh12345678", inviteHost: host))
+        XCTAssertNil(TripsHomeView.inviteSecret(from: "hello", inviteHost: host))
+    }
+
 }

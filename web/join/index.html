@@ -30,10 +30,15 @@
   <main class="center">
     <img class="appicon" src="/img/icon.png" alt="Asray Split icon">
     <h1>You’re invited to a trip</h1>
-  <p>Open this link on your iPhone with Asray Split installed to join. If the app isn’t installed yet, get it first and then tap the link again.</p>
+  <p>Already have Asray Split on this iPhone? Open the invite:</p>
   <a class="button" id="open" href="#">Open in Asray Split</a>
-  <a class="button secondary" href="https://apps.apple.com/app/id6834583281">Get Asray Split</a>
-  <p>Have a short code instead? In the app, tap <strong>+</strong> → <strong>Join with code</strong>.</p>
+  <h2>New to Asray Split?</h2>
+  <ol class="steps">
+    <li><button type="button" class="button secondary" id="copy">Copy invite</button></li>
+    <li><a href="https://apps.apple.com/app/id6834583281">Get Asray Split</a> from the App Store, open it and sign in.</li>
+    <li>Tap <strong>+</strong> → <strong>Join with code</strong> and paste. Or come back here and tap <strong>Open in Asray Split</strong>.</li>
+  </ol>
+  <p class="hint" id="copied" hidden>Copied. Paste it in the app after you sign in.</p>
   </main>
   <footer>
     <div class="wrap">
@@ -44,7 +49,17 @@
 <script>
   // The invite token stays in the URL fragment/path only; nothing is sent to analytics.
   var token = location.pathname.split("/").filter(Boolean)[1] || new URLSearchParams(location.search).get("code") || "";
-  if (/^[A-Za-z0-9_-]{8,64}$/.test(token)) document.getElementById("open").href = "asraysplit://join/" + token;
+  if (/^[A-Za-z0-9_-]{8,64}$/.test(token)) {
+    document.getElementById("open").href = "asraysplit://join/" + token;
+    document.getElementById("copy").addEventListener("click", function () {
+      var link = location.origin + "/join/" + token;
+      var done = function () { document.getElementById("copied").hidden = false; };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function () { prompt("Copy this invite:", link); });
+      else prompt("Copy this invite:", link);
+    });
+  } else {
+    document.getElementById("copy").disabled = true;
+  }
 </script>
 </body>
 </html>

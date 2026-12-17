@@ -31,9 +31,18 @@ details p { margin: 0 0 8px; color: var(--muted); }
 .center h1 { font-size: 32px; line-height: 1.15; margin: 16px 0 12px; }
 .center p { color: var(--muted); }
 .center .appicon { width: 96px; height: 96px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.25)); }
-a.button { display: block; margin: 14px 0; padding: 15px; border-radius: 14px; background: var(--brand); color: var(--bg); text-decoration: none; font-weight: 600; }
-a.button.secondary { background: transparent; color: var(--brand); border: 1.5px solid var(--brand); }
+a.button, button.button { display: block; width: 100%; box-sizing: border-box; margin: 14px 0; padding: 15px; border-radius: 14px; background: var(--brand); color: var(--bg); text-decoration: none; font-weight: 600; }
+a.button.secondary, button.button.secondary { background: transparent; color: var(--brand); border: 1.5px solid var(--brand); }
 footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
 footer a { color: var(--muted); margin-right: 18px; }
 footer p { margin: 12px 0 0; }
 @media (max-width: 560px) { .links a { margin-left: 12px; font-size: 14px; } .brand span { display: none; } }
+
+/* Join page: steps for people who don't have the app yet */
+main.center h2 { margin-top: 2rem; font-size: 1.25rem; }
+main.center ol.steps { text-align: left; max-width: 26rem; margin: 0.75rem auto; padding-left: 1.4rem; line-height: 1.6; }
+main.center ol.steps li { margin: 0.6rem 0; }
+main.center ol.steps .button { margin: 0; }
+main.center .hint { font-size: 0.95rem; }
+button.button { font: inherit; font-weight: 600; cursor: pointer; }
+button.button:disabled { opacity: .5; cursor: default; }
