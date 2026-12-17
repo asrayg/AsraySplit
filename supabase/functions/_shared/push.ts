@@ -32,6 +32,7 @@ const GENERIC: Record<string, string> = {
   receipt_scan_failed: "We couldn’t read your receipt",
   alarm_set: "Your trip leader set an alarm for you",
   alarm_changed: "Your trip leader changed an alarm",
+  itinerary_updated: "The trip plan was updated",
 };
 
 export function buildAPNsPayload(job: PushJob, context: PushContext): Record<string, unknown> {
@@ -46,13 +47,16 @@ export function buildAPNsPayload(job: PushJob, context: PushContext): Record<str
   }
   // Alarm pushes also wake the app in the background so it reschedules the alarm on the phone.
   const isAlarm = job.kind.startsWith("alarm_");
+  // A changed plan also wakes the app so it reschedules its "up next" reminders.
+  const wakes = isAlarm || job.kind === "itinerary_updated";
   return {
     aps: {
       alert: { title, body },
       sound: "default",
       "thread-id": job.trip_id ?? "general",
       "mutable-content": 0,
-      ...(isAlarm ? { "content-available": 1, "interruption-level": "time-sensitive" } : {}),
+      ...(wakes ? { "content-available": 1 } : {}),
+      ...(isAlarm ? { "interruption-level": "time-sensitive" } : {}),
     },
     trip_id: job.payload.trip_id ?? job.trip_id,
     entity_id: job.payload.entity_id ?? null,

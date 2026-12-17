@@ -668,6 +668,20 @@ extension SupabaseBackend {
     }
 }
 
+extension SupabaseBackend {
+    /// Response of the parse-itinerary function: days in the same shape the app saves.
+    private struct ParsedItinerary: Decodable { var days: [ItineraryDay] }
+
+    func parseItinerary(tripID: TripID, text: String) async throws -> [ItineraryDay] {
+        let data: Data = try await call {
+            try await client.functions.invoke("parse-itinerary", options: FunctionInvokeOptions(body: [
+                "trip_id": tripID.uuidString.lowercased(), "text": String(text.prefix(ItineraryLimits.maxCloudText)),
+            ])) { data, _ in data }
+        }
+        do { return try JSONDecoder().decode(ParsedItinerary.self, from: data).days } catch { throw AppError.validation(code: "parse_invalid_output", message: nil) }
+    }
+}
+
 // MARK: AlarmService
 
 extension SupabaseBackend {

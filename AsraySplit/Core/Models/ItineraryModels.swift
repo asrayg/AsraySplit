@@ -8,6 +8,19 @@ struct ItineraryItem: Codable, Hashable, Identifiable, Sendable {
     var title: String
     var place: String?
     var notes: String?
+    /// Where `place` is, found once when the plan is saved so every member's map shows the same pin.
+    var latitude: Double?
+    var longitude: Double?
+
+    init(id: UUID = UUID(), time: String? = nil, title: String, place: String? = nil, notes: String? = nil,
+         latitude: Double? = nil, longitude: Double? = nil) {
+        self.id = id; self.time = time; self.title = title; self.place = place; self.notes = notes
+        self.latitude = latitude; self.longitude = longitude
+    }
+
+    enum CodingKeys: String, CodingKey { case id, time, title, place, notes, latitude = "lat", longitude = "lng" }
+
+    var hasCoordinate: Bool { latitude != nil && longitude != nil }
 }
 
 struct ItineraryDay: Codable, Hashable, Identifiable, Sendable {
@@ -56,4 +69,6 @@ enum ItineraryLimits {
     static let maxNotes = 2000
     static let maxSourceText = 200_000
     static let maxSourceRef = 2000
+    /// Longest text sent to the cloud reader (longer imports use the basic reader).
+    static let maxCloudText = 40_000
 }

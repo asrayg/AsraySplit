@@ -130,6 +130,7 @@ final class AppModel {
             switch kind {
             case "chat_message", "announcement", "chat_reaction": self?.tab = .chat
             case "photos_added": self?.tab = .photos
+            case "itinerary_updated", "plan_reminder": self?.tab = .plan
             default: self?.tab = .money
             }
         }
@@ -179,6 +180,7 @@ final class AppModel {
             if let preferences = try? await env.backend.account.fetchNotificationPreferences() {
                 await env.notifications.scheduleDailyReminders(for: env.store.activeTrips, enabled: preferences.dailyReminder)
             }
+            Task { await refreshAllPlanReminders() }
             if let link = pendingLink ?? Self.savedInvite() { pendingLink = nil; open(link) }
             processSharedInbox()
         }

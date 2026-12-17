@@ -342,6 +342,8 @@ extension InMemoryBackend {
     func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary {
         try await server.saveItinerary(save, expectedRevision: expectedRevision, by: user())
     }
+    /// The demo has no cloud AI; the on-device and basic readers still work.
+    func parseItinerary(tripID: TripID, text: String) async throws -> [ItineraryDay] { throw AppError.notConfigured }
 }
 
 // MARK: AlarmService

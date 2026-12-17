@@ -225,7 +225,7 @@ final class ItineraryImportModelTests: XCTestCase {
 
         // Append merges onto matching dates; a stale revision is rejected.
         model.days = [ItineraryDay(date: "2026-11-27", title: nil, items: [ItineraryItem(title: "Bars")])]
-        let appended = try await model.save(.append, existing: first, service: owner)
+        let appended = try await model.save(.merge, existing: first, service: owner)
         XCTAssertEqual(appended.days.first?.items.map(\.title), ["Brunch", "Bars"])
         do {
             _ = try await model.save(.replace, existing: first, service: owner)
@@ -259,7 +259,7 @@ final class ItineraryImportModelTests: XCTestCase {
         let text = "Nov 27\n9am A\n10am B\n11am C"
         model.structureWithAI = { _, _, _ in [ItineraryDay(date: "2026-11-27", title: nil, items: [ItineraryItem(title: "A")])] }
         let dropped = await model.structure(text)
-        XCTAssertFalse(dropped.1)
+        XCTAssertEqual(dropped.1, .basic)
         XCTAssertEqual(dropped.0.itemCount, 3)
 
         model.structureWithAI = { _, _, _ in
@@ -267,7 +267,7 @@ final class ItineraryImportModelTests: XCTestCase {
              ItineraryDay(date: "2031-01-01", title: "Hallucinated", items: [ItineraryItem(title: "Moon")])]
         }
         let ai = await model.structure(text)
-        XCTAssertTrue(ai.1)
+        XCTAssertEqual(ai.1, .onDevice)
         XCTAssertEqual(ai.0.days.map(\.date), ["2026-11-27", nil])
         XCTAssertEqual(ai.0.warnings.count, 1)
     }

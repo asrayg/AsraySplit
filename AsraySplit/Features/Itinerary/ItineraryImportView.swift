@@ -1,3 +1,4 @@
+import CoreLocation
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -15,8 +16,15 @@ struct ItineraryImportView: View {
     @State private var saving = false
     private let onSaved: (TripItinerary) -> Void
 
-    init(trip: Trip, existing: TripItinerary, onSaved: @escaping (TripItinerary) -> Void) {
-        _model = State(initialValue: ItineraryImportModel(trip: trip))
+    init(trip: Trip, existing: TripItinerary, backend: Backend, onSaved: @escaping (TripItinerary) -> Void) {
+        let model = ItineraryImportModel(trip: trip)
+        let service = backend.itinerary
+        let tripID = trip.id
+        if backend.kind == .supabase {
+            model.structureInCloud = { text in try? await service.parseItinerary(tripID: tripID, text: text) }
+        }
+        model.locatePlaces = ItineraryPins.locator(for: trip)
+        _model = State(initialValue: model)
         _existing = State(initialValue: existing)
         self.onSaved = onSaved
     }
@@ -43,11 +51,13 @@ struct ItineraryImportView: View {
                 }
             }
             .confirmationDialog("This trip already has an itinerary", isPresented: $confirmSave, titleVisibility: .visible) {
-                Button("Add to current plan") { save(.append) }
+                Button("Merge with current plan") { save(.merge) }
+                    .accessibilityIdentifier("mergeItinerary")
                 Button("Replace current plan", role: .destructive) { save(.replace) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Adding keeps the current \(existing.days.count) days and puts new items on matching dates. Replacing removes the current plan.")
+                let preview = model.mergePreview(into: existing)
+                Text("Merging updates stops already in the plan and adds the rest: \(preview.added) new, \(preview.updated) updated, \(preview.unchanged) unchanged. Nothing is removed. Replacing removes the current plan.")
             }
         }
         .fileImporter(isPresented: $showPDFPicker, allowedContentTypes: [.pdf]) { result in
@@ -96,6 +106,7 @@ struct ItineraryImportView: View {
             Section {
                 TextField("Paste your plan", text: $model.pastedText, axis: .vertical)
                     .lineLimit(4...10)
+                    .accessibilityIdentifier("itineraryPaste")
                 Button("Use pasted text") { Task { await model.importPastedText() } }
                     .disabled(model.pastedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } header: {
@@ -104,7 +115,7 @@ struct ItineraryImportView: View {
             Section {
                 Button("Start from scratch") { model.startBlank() }
             } footer: {
-                Text("Everything is read on this iPhone. You’ll review the plan before it’s shared with the trip.")
+                Text("Read on this iPhone when it can (Apple Intelligence), otherwise by AsraySplit’s AI reader. You’ll review the plan before it’s shared with the trip.")
             }
         }
     }
@@ -117,9 +128,14 @@ struct ItineraryImportView: View {
             if !model.warnings.isEmpty || model.usedAI {
                 Section {
                     ForEach(model.warnings, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                    if model.usedAI {
+                    switch model.reader {
+                    case .onDevice:
                         Label("Organized with Apple Intelligence on this iPhone. Check it against the original.", systemImage: "sparkles")
                             .font(.footnote).foregroundStyle(.secondary)
+                    case .cloud:
+                        Label("Organized by AsraySplit’s AI reader. Check it against the original.", systemImage: "sparkles")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    case .basic: EmptyView()
                     }
                 }
             }
@@ -143,7 +159,8 @@ struct ItineraryImportView: View {
             do {
                 let saved = try await model.save(mode, existing: existing, service: app.env.backend.itinerary)
                 onSaved(saved)
-                app.show(Toast(message: String(localized: "Itinerary saved"), style: .success))
+                let message = model.lastMerge.map { String(localized: "Plan merged: \($0.added) new, \($0.updated) updated") } ?? String(localized: "Itinerary saved")
+                app.show(Toast(message: message, style: .success))
                 dismiss()
             } catch AppError.conflict(let code, _) where code == "revision_conflict" {
                 // Someone else saved meanwhile: refresh, keep the review, and let the user choose again.
@@ -198,7 +215,8 @@ struct ItineraryManualEditView: View {
             defer { saving = false }
             do {
                 let checked = ItineraryValidator.validate(days, tripStart: nil, tripEnd: nil)
-                let saved = try await app.env.backend.itinerary.saveItinerary(ItinerarySave(tripID: trip.id, days: checked.days, source: nil), expectedRevision: existing.revision)
+                let pinned = await ItineraryPins.locator(for: trip)(checked.days)
+                let saved = try await app.env.backend.itinerary.saveItinerary(ItinerarySave(tripID: trip.id, days: pinned, source: nil), expectedRevision: existing.revision)
                 onSaved(saved)
                 dismiss()
             } catch AppError.conflict(let code, _) where code == "revision_conflict" {
@@ -213,5 +231,25 @@ struct ItineraryManualEditView: View {
                 app.report(error)
             }
         }
+    }
+}
+
+/// Map pins for a trip's plan: Apple Maps near the trip in the app, a fixed stand-in in UI tests.
+enum ItineraryPins {
+    static func locator(for trip: Trip, arguments: [String] = ProcessInfo.processInfo.arguments) -> @Sendable ([ItineraryDay]) async -> [ItineraryDay] {
+        let name = trip.name, timezone = trip.timezone
+        if arguments.contains("-uiTesting") || arguments.contains("-stubPlaces") {
+            return { days in await ItineraryPlaceLocator.locate(days, near: nil, lookup: stubLookup) }
+        }
+        return { days in
+            let area = await ItineraryPlaceLocator.tripArea(name: name, timezone: timezone)
+            return await ItineraryPlaceLocator.locate(days, near: area)
+        }
+    }
+
+    /// Deterministic spots around Lisbon's Baixa, so tests and screenshots don't depend on the network.
+    static let stubLookup: ItineraryPlaceLocator.Lookup = { query, _ in
+        let hash = query.lowercased().unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value }
+        return CLLocationCoordinate2D(latitude: 38.7100 + Double(hash % 200) / 10_000, longitude: -9.1500 + Double((hash / 200) % 300) / 10_000)
     }
 }
