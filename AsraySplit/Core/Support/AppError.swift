@@ -113,6 +113,7 @@ enum AppError: Error, Equatable, Sendable, Identifiable {
         "same_password": String(localized: "Your new password must be different from the old one."),
         "invalid_email": String(localized: "Enter a valid email address."),
         "signup_disabled": String(localized: "New accounts can’t be created right now."),
+        "link_expired": String(localized: "That link has expired or was already used. Request a new one."),
         "invalid_amount": String(localized: "Enter an amount other than zero."),
         "description_required": String(localized: "Add a short description."),
         "allocations_mismatch": String(localized: "Everyone’s shares must add up to the total."),

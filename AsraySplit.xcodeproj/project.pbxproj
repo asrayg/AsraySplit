@@ -83,6 +83,7 @@
 		6CA81C68997DC82B2FC77EA2 /* ReceiptImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 542537CF0C277673C35F7D81 /* ReceiptImageProcessor.swift */; };
 		6F0799EB3358BE25FE23B465 /* ExpenseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB99146280FB365F7EB3420B /* ExpenseDetailView.swift */; };
 		705CF52A3B2E99911FC9D011 /* FeatureLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 954DBADD044BC210D3CF4E03 /* FeatureLogicTests.swift */; };
+		70CF5697B0DEE27967F11AC9 /* AuthSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C0FE5E61B83D5EC27E81FF /* AuthSettingsUITests.swift */; };
 		7257AF856B338EAC35C26771 /* SupabaseBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1216FECB024B5A062FDB95B /* SupabaseBackend.swift */; };
 		72B5749AB6BA43FE37F18D39 /* photo_filters.json in Resources */ = {isa = PBXBuildFile; fileRef = C2D7924DC0E9BD9BD49386E2 /* photo_filters.json */; };
 		7C45D43ECBD25082F1AA161B /* PhotoEdit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 357B5C73B496D54B490B2DCC /* PhotoEdit.swift */; };
@@ -104,6 +105,7 @@
 		8E8D8A99B2D2C151DB7B7EAA /* activity.json in Resources */ = {isa = PBXBuildFile; fileRef = E3973D1BD39C2241D5C94D99 /* activity.json */; };
 		8F9F7228BFF374E330644319 /* PhotoEditExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40AA51259EAD3C47CEB315FB /* PhotoEditExport.swift */; };
 		93E143549A81498E3ABCC86E /* TripIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843242DE7F5E0EB1B1F0598F /* TripIconView.swift */; };
+		93F3471EEBF3C5BC425CE2DB /* InMemoryAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81603CD4F6BA71A6B4DC151E /* InMemoryAuthTests.swift */; };
 		94CA96412FAEA6B952918232 /* NearbyMesh.swift in Sources */ = {isa = PBXBuildFile; fileRef = F201D9BDDF9154EEB66C444C /* NearbyMesh.swift */; };
 		9538F70B843D26919B9F0405 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B90AC8A19D38D2A31731628B /* Assets.xcassets */; };
 		95586B066443C97BEB99EC8C /* CoreFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5E8D27060283A5871300D7 /* CoreFlowUITests.swift */; };
@@ -254,6 +256,7 @@
 		505D5379E951B617BBAA0BAC /* ItineraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryView.swift; sourceTree = "<group>"; };
 		51E5EFB5E0EB9C174094130E /* InsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsView.swift; sourceTree = "<group>"; };
 		520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStoreTests.swift; sourceTree = "<group>"; };
+		53C0FE5E61B83D5EC27E81FF /* AuthSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSettingsUITests.swift; sourceTree = "<group>"; };
 		542537CF0C277673C35F7D81 /* ReceiptImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptImageProcessor.swift; sourceTree = "<group>"; };
 		544B147453C11A6FDD2EDDF8 /* AsraySplitApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsraySplitApp.swift; sourceTree = "<group>"; };
 		54E963293779ED064DE7291C /* JSONCoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONCoding.swift; sourceTree = "<group>"; };
@@ -281,6 +284,7 @@
 		7D773A531B69D3FF3BABC1F9 /* MoneyField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyField.swift; sourceTree = "<group>"; };
 		7E92DF74648D768DF2FE2EB7 /* EasterEggs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EasterEggs.swift; sourceTree = "<group>"; };
 		812E829A120DD3454848888E /* TripDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDetailView.swift; sourceTree = "<group>"; };
+		81603CD4F6BA71A6B4DC151E /* InMemoryAuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryAuthTests.swift; sourceTree = "<group>"; };
 		831FC3AC35E76BFD0D41E0E7 /* ExpenseFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseFilter.swift; sourceTree = "<group>"; };
 		843242DE7F5E0EB1B1F0598F /* TripIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripIconView.swift; sourceTree = "<group>"; };
 		8603B321A3B7F9A17235425F /* AllocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllocationTests.swift; sourceTree = "<group>"; };
@@ -402,6 +406,7 @@
 				B3CAF42FA10951AEE778E0C0 /* AppIconTests.swift */,
 				520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */,
 				A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */,
+				81603CD4F6BA71A6B4DC151E /* InMemoryAuthTests.swift */,
 				223AEB238C365C8EEAF989E5 /* PasswordAuthTests.swift */,
 				79AC37F01B7997EA35FA8476 /* PhotoEditorTests.swift */,
 				9F04F9DA9E18A135383873C5 /* PhotoFilterTests.swift */,
@@ -791,6 +796,7 @@
 		E06BA2312E3DEE031789E519 /* AsraySplitUITests */ = {
 			isa = PBXGroup;
 			children = (
+				53C0FE5E61B83D5EC27E81FF /* AuthSettingsUITests.swift */,
 				CD5E8D27060283A5871300D7 /* CoreFlowUITests.swift */,
 				E2A244F3EF453726AFF3CA36 /* PhotoEditorUITests.swift */,
 				9C95477F42732D3C3577DCAF /* ScreenshotTests.swift */,
@@ -1064,6 +1070,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				70CF5697B0DEE27967F11AC9 /* AuthSettingsUITests.swift in Sources */,
 				95586B066443C97BEB99EC8C /* CoreFlowUITests.swift in Sources */,
 				B672A29D41E12E5F2CEECFB2 /* PhotoEditorUITests.swift in Sources */,
 				CAACCE9A736C4F97493C7594 /* ScreenshotTests.swift in Sources */,
@@ -1183,6 +1190,7 @@
 				2B6B0B4C84740F0CAD7A8B8D /* ContractTests.swift in Sources */,
 				3619BD6B23497D74A165F2CA /* EasterEggTests.swift in Sources */,
 				705CF52A3B2E99911FC9D011 /* FeatureLogicTests.swift in Sources */,
+				93F3471EEBF3C5BC425CE2DB /* InMemoryAuthTests.swift in Sources */,
 				612B11D1F77A4B8545C13A96 /* ItineraryImportTests.swift in Sources */,
 				58869CC3642B15D1F9B5C576 /* LedgerTests.swift in Sources */,
 				2613D963EB7E115A42670456 /* LocalStoreTests.swift in Sources */,

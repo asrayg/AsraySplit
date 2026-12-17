@@ -84,7 +84,8 @@ final class AppModel {
     func start() {
         guard authTask == nil else { return }
         eggs.toast = { [weak self] message in self?.show(Toast(message: message, style: .success)) }
-        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+        // UI tests start in the demo, except the sign-in tests (`-uiTestingAuth`), which start signed out.
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting"), !ProcessInfo.processInfo.arguments.contains("-uiTestingAuth") {
             Task { await enterDemoMode(seeded: !ProcessInfo.processInfo.arguments.contains("-emptyDemo")) }
         }
         let stream = env.backend.auth.stateChanges()
