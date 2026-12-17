@@ -30,6 +30,8 @@ actor SyncEngine {
     private var refreshing: Set<TripID> = []
     /// Trips whose refresh was requested while one was already running (e.g. a delete landed mid-fetch).
     private var refreshQueued: Set<TripID> = []
+    /// Callers that asked for a refresh while one was running; resumed when that run (including its follow-up pass) ends.
+    private var refreshWaiters: [TripID: [CheckedContinuation<Void, Never>]] = [:]
     private var changeHandlers: [UUID: @Sendable (Set<TripID>) async -> Void] = [:]
 
     /// Re-fetch overlap to tolerate transactions that commit with slightly older `updated_at` values.
@@ -219,9 +221,18 @@ actor SyncEngine {
     func refresh(tripID: TripID, includeTrip: Bool = true) async throws {
         // A request that arrives mid-refresh must not be dropped: the running fetch may already have read
         // the old data, which left deleted expenses counted in balances until the next unrelated refresh.
-        guard !refreshing.contains(tripID) else { refreshQueued.insert(tripID); return }
+        // The caller also waits for that follow-up pass, so "sync now" returns only once the data is in.
+        guard !refreshing.contains(tripID) else {
+            refreshQueued.insert(tripID)
+            await withCheckedContinuation { refreshWaiters[tripID, default: []].append($0) }
+            return
+        }
         refreshing.insert(tripID)
-        defer { refreshing.remove(tripID) }
+        defer {
+            refreshing.remove(tripID)
+            refreshQueued.remove(tripID)
+            for waiter in refreshWaiters.removeValue(forKey: tripID) ?? [] { waiter.resume() }
+        }
         repeat {
             refreshQueued.remove(tripID)
             try await refreshOnce(tripID: tripID, includeTrip: includeTrip)

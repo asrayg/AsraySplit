@@ -14,6 +14,7 @@ enum Route: Hashable {
     case photos(TripID)
     case map(TripID)
     case itinerary(TripID)
+    case alarms(TripID)
 }
 
 enum AppTab: String, Hashable { case money, chat, photos, plan, map }
@@ -71,6 +72,8 @@ final class AppModel {
 
     let env: AppEnvironment
     let eggs = EasterEggs()
+    /// Trip alarms on this phone (group alarms from leaders + my own).
+    let alarms: AlarmCenter
     var store: TripStore { env.store }
     private var authTask: Task<Void, Never>?
     /// A link that arrived before the app was ready (signed out, still loading). An invite is also saved, so it
@@ -98,6 +101,12 @@ final class AppModel {
 
     init(env: AppEnvironment) {
         self.env = env
+        // Demo and UI-test alarms never touch the real cache.
+        let ephemeral = env.backend.kind == .demo || ProcessInfo.processInfo.arguments.contains("-uiTesting")
+        alarms = AlarmCenter(service: env.backend.alarms, scheduler: AlarmSchedulerFactory.make(),
+                             cacheURL: ephemeral ? nil : AlarmCenter.defaultCacheURL())
+        alarms.currentUser = { [store = env.store] in store.currentUserID }
+        alarms.trips = { [store = env.store] in store.activeTrips }
     }
 
     func start() {
@@ -121,6 +130,7 @@ final class AppModel {
             default: self?.tab = .money
             }
         }
+        env.notifications.onAlarm = { [weak self] event in self?.handleAlarmNotification(event) }
         env.notifications.onToken = { [weak self] token in
             guard let self else { return }
             Task { try? await self.env.backend.account.registerDevice(token: token, environment: self.env.config.apnsEnvironment,
@@ -158,6 +168,7 @@ final class AppModel {
                 await completeProfile(name: crew.name, emoji: crew.emoji, currency: .usd)
             }
             await env.store.start()
+            Task { await alarms.refreshAll() }
             await env.notifications.refreshAuthorization()
             if BuildFlavor.isCrew {
                 await env.notifications.scheduleWakeReminders(enabled: UserDefaults.standard.object(forKey: "trip.wakeReminders") as? Bool ?? true)
@@ -313,6 +324,23 @@ final class AppModel {
         }
     }
 
+    // MARK: Alarms
+
+    /// A tapped alarm notification or push: "I'm up", snooze, or open the trip's alarms.
+    func handleAlarmNotification(_ event: NotificationCoordinator.AlarmEvent) {
+        switch event.action {
+        case .imUp:
+            if let occurrence = event.occurrence { Task { await alarms.acknowledge(alarmID: event.alarmID, tripID: event.tripID, occurrence: occurrence) } }
+        case .snooze:
+            if let occurrence = event.occurrence { Task { await alarms.snooze(alarmID: event.alarmID, tripID: event.tripID, occurrence: occurrence) } }
+        case .open:
+            // Opening a ringing alarm counts as being awake.
+            if let occurrence = event.occurrence { Task { await alarms.acknowledge(alarmID: event.alarmID, tripID: event.tripID, occurrence: occurrence) } }
+            openTrip(event.tripID, path: [.alarms(event.tripID)], tab: BuildFlavor.isCrew ? .money : .plan)
+            Task { await alarms.refresh(tripID: event.tripID) }
+        }
+    }
+
     // MARK: Shared items (Share Extension)
 
     /// Imports the oldest item shared from another app (receipt photo, PDF or Uber/Lyft receipt text)
@@ -354,6 +382,7 @@ final class AppModel {
     func signOut() async {
         env.location.stopSharing()
         if let token = env.notifications.deviceToken { try? await env.backend.account.unregisterDevice(token: token) }
+        await alarms.wipe()
         env.notifications.cancelAllLocal()
         do { try await env.backend.auth.signOut() } catch { Log.auth.error("Sign out failed; clearing local session anyway") }
         await env.store.wipeLocalData()
@@ -366,6 +395,7 @@ final class AppModel {
     func deleteAccount(appleAuthorizationCode: String?) async throws {
         try await env.backend.account.deleteAccount(appleAuthorizationCode: appleAuthorizationCode)
         env.location.stopSharing()
+        await alarms.wipe()
         env.notifications.cancelAllLocal()
         await env.store.wipeLocalData()
         isDemo = false

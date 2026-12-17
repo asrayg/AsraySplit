@@ -3,7 +3,7 @@ import Supabase
 
 /// Production backend: Supabase Auth (Keychain-persisted sessions with automatic refresh),
 /// PostgREST RPCs, Storage, Edge Functions and Realtime.
-final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, ItineraryService, @unchecked Sendable {
+final class SupabaseBackend: AlarmService, AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService, ChatService, PhotoService, LocationService, ItineraryService, @unchecked Sendable {
     let client: SupabaseClient
     private let redirectURL = URL(string: "asraysplit://auth-callback")!
 
@@ -18,7 +18,7 @@ final class SupabaseBackend: AuthService, TripService, LedgerService, ReceiptSer
     }
 
     var backend: Backend {
-        Backend(kind: .supabase, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self, itinerary: self)
+        Backend(kind: .supabase, auth: self, trips: self, ledger: self, receipts: self, account: self, rates: self, realtime: self, chat: self, photos: self, locations: self, itinerary: self, alarms: self)
     }
 
     // MARK: Error mapping
@@ -665,5 +665,53 @@ extension SupabaseBackend {
             "p_source_ref": Self.json(save.source?.ref),
             "p_source_text": Self.json(save.source?.text),
         ])
+    }
+}
+
+// MARK: AlarmService
+
+extension SupabaseBackend {
+    func listAlarms(tripID: TripID) async throws -> [TripAlarm] {
+        try await rpc("list_trip_alarms", ["p_trip_id": .string(tripID.sortKey)])
+    }
+
+    func saveAlarm(_ draft: AlarmDraft, expectedRevision: Int) async throws -> TripAlarm {
+        try await rpc("save_trip_alarm", [
+            "p_trip_id": .string(draft.tripID.sortKey),
+            "p_alarm": .object(draft.payload),
+            "p_expected_revision": .integer(Int64(expectedRevision)),
+        ])
+    }
+
+    func deleteAlarm(id: UUID) async throws {
+        try await rpcVoid("delete_trip_alarm", ["p_alarm_id": Self.json(id)])
+    }
+
+    func setAlarmAck(id: UUID, muted: Bool?, acknowledged: Bool?, occurrence: Date?) async throws -> TripAlarm {
+        try await rpc("set_trip_alarm_ack", [
+            "p_alarm_id": Self.json(id),
+            "p_muted": muted.map { .bool($0) } ?? .null,
+            "p_acknowledged": acknowledged.map { .bool($0) } ?? .null,
+            "p_occurrence": Self.json(occurrence),
+        ])
+    }
+
+    func alarmChanges(tripID: TripID) -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let channel = client.channel("alarms:\(tripID.sortKey)")
+            let alarms = channel.postgresChange(AnyAction.self, schema: "public", table: "trip_alarms", filter: .eq("trip_id", value: tripID.sortKey))
+            let acks = channel.postgresChange(AnyAction.self, schema: "public", table: "trip_alarm_acks", filter: .eq("trip_id", value: tripID.sortKey))
+            let task = Task {
+                await channel.subscribe()
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask { for await _ in alarms { continuation.yield(()) } }
+                    group.addTask { for await _ in acks { continuation.yield(()) } }
+                }
+            }
+            continuation.onTermination = { [client] _ in
+                task.cancel()
+                Task { await client.removeChannel(channel) }
+            }
+        }
     }
 }

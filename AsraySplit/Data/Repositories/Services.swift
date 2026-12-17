@@ -232,6 +232,28 @@ protocol ItineraryService: Sendable {
     func saveItinerary(_ save: ItinerarySave, expectedRevision: Int) async throws -> TripItinerary
 }
 
+protocol AlarmService: Sendable {
+    /// The trip's alarms the caller can see: their personal ones and group alarms for them (leaders see every group alarm).
+    func listAlarms(tripID: TripID) async throws -> [TripAlarm]
+    /// Creates (`expectedRevision` 0, idempotent on `draft.id`) or updates an alarm.
+    func saveAlarm(_ draft: AlarmDraft, expectedRevision: Int) async throws -> TripAlarm
+    /// Idempotent: deleting an alarm that's already gone succeeds.
+    func deleteAlarm(id: UUID) async throws
+    /// The caller's own state for an alarm. Nil leaves a field unchanged.
+    func setAlarmAck(id: UUID, muted: Bool?, acknowledged: Bool?, occurrence: Date?) async throws -> TripAlarm
+    /// Emits when the trip's alarms or acknowledgements change on the server.
+    func alarmChanges(tripID: TripID) -> AsyncStream<Void>
+}
+
+/// Used where no alarm backend is wired (it never is in the app; this keeps `Backend` construction simple).
+struct UnavailableAlarmService: AlarmService {
+    func listAlarms(tripID: TripID) async throws -> [TripAlarm] { [] }
+    func saveAlarm(_ draft: AlarmDraft, expectedRevision: Int) async throws -> TripAlarm { throw AppError.notConfigured }
+    func deleteAlarm(id: UUID) async throws { throw AppError.notConfigured }
+    func setAlarmAck(id: UUID, muted: Bool?, acknowledged: Bool?, occurrence: Date?) async throws -> TripAlarm { throw AppError.notConfigured }
+    func alarmChanges(tripID: TripID) -> AsyncStream<Void> { AsyncStream { _ in } }
+}
+
 protocol PhotoService: Sendable {
     func listPhotos(tripID: TripID) async throws -> [TripPhoto]
     /// Uploads the JPEG (idempotent if already present) and registers it.
@@ -268,6 +290,7 @@ struct Backend: Sendable {
     var photos: any PhotoService
     var locations: any LocationService
     var itinerary: any ItineraryService
+    var alarms: any AlarmService = UnavailableAlarmService()
 
     enum Kind: Equatable, Sendable { case supabase, demo }
 }

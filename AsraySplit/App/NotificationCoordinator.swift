@@ -11,6 +11,33 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
     var onToken: ((String) -> Void)?
     /// Called with the push `kind` when a notification is tapped (used to pick the tab).
     var onOpenKind: ((String) -> Void)?
+    /// Alarm notifications (local rings and leaders' alarm pushes).
+    var onAlarm: ((AlarmEvent) -> Void)?
+
+    struct AlarmEvent: Equatable {
+        enum Action: Equatable { case open, imUp, snooze }
+        var alarmID: UUID
+        var tripID: TripID
+        /// The ring's scheduled time (nil for a "leader set an alarm" push).
+        var occurrence: Date?
+        var action: Action
+
+        /// Parses a notification response's payload; nil when it isn't about an alarm.
+        static func parse(_ userInfo: [AnyHashable: Any], actionIdentifier: String) -> AlarmEvent? {
+            let kind = userInfo["kind"] as? String ?? ""
+            guard kind == "trip_alarm" || kind.hasPrefix("alarm_"),
+                  let trip = (userInfo["trip_id"] as? String).flatMap(UUID.init(uuidString:)),
+                  let alarm = ((userInfo["alarm_id"] ?? userInfo["entity_id"]) as? String).flatMap(UUID.init(uuidString:))
+            else { return nil }
+            let occurrence = (userInfo["occurrence"] as? Double).map(Date.init(timeIntervalSince1970:))
+            let action: Action = switch actionIdentifier {
+            case NotificationAlarmScheduler.imUpAction: .imUp
+            case NotificationAlarmScheduler.snoozeAction: .snooze
+            default: .open
+            }
+            return AlarmEvent(alarmID: alarm, tripID: trip, occurrence: occurrence, action: action)
+        }
+    }
     private let center = UNUserNotificationCenter.current()
 
     static let reminderPrefix = "daily-reminder-"
@@ -55,7 +82,7 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: trip.timezone) ?? .current
             var day = max(calendar.startOfDay(for: start), calendar.startOfDay(for: now))
-            while day <= end, scheduled < 60 { // iOS keeps at most 64 pending requests.
+            while day <= end, scheduled < 40 { // iOS keeps at most 64 pending requests; alarms use up to 20.
                 var components = calendar.dateComponents([.year, .month, .day], from: day)
                 components.hour = 20
                 components.timeZone = calendar.timeZone
@@ -143,8 +170,14 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
         let userInfo = response.notification.request.content.userInfo
         let link = DeepLink.fromNotification(userInfo)
         let kind = userInfo["kind"] as? String
+        let alarm = AlarmEvent.parse(userInfo, actionIdentifier: response.actionIdentifier)
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
+                if let alarm {
+                    self.onAlarm?(alarm)
+                    completionHandler()
+                    return
+                }
                 if let kind { self.onOpenKind?(kind) }
                 if let link, !["chat_message", "announcement", "chat_reaction", "photos_added"].contains(kind ?? "") { self.onOpen?(link) }
             }
@@ -156,6 +189,17 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
 /// Bridges UIKit app-delegate callbacks that SwiftUI doesn't expose.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     var onToken: ((Data) -> Void)?
+    /// Background pushes (content-available). Returns whether new data was fetched.
+    var onRemoteNotification: (@MainActor ([AnyHashable: Any]) async -> Bool)?
+
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        let handler = onRemoteNotification
+        Task { @MainActor in
+            let fetched = await handler?(userInfo) ?? false
+            completionHandler(fetched ? .newData : .noData)
+        }
+    }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         onToken?(deviceToken)

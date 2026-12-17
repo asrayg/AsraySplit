@@ -19,6 +19,11 @@ actor InMemoryServer {
     private var receiptData: [UUID: Data] = [:]
     private(set) var tripIcons: [String: Data] = [:]
     private var itineraries: [TripID: TripItinerary] = [:]
+    private var alarmRecords: [UUID: (alarm: TripAlarm, hash: String)] = [:]
+    private var alarmAcks: [UUID: [UserID: TripAlarmAck]] = [:]
+    private(set) var chatMessages: [UUID: ChatMessage] = [:]
+    private var chatReactions: [UUID: [ChatReaction]] = [:]
+    private(set) var tripPhotos: [UUID: (TripPhoto, Data)] = [:]
     private var preferences: [UserID: NotificationPreferences] = [:]
     private var devices: [String: UserID] = [:]
     private var nextActivityID: Int64 = 1
@@ -623,6 +628,10 @@ actor InMemoryServer {
         }
         profiles[user] = nil
         preferences[user] = nil
+        for (id, record) in alarmRecords where record.alarm.kind == .personal && record.alarm.createdBy == user {
+            alarmRecords[id] = nil
+        }
+        for id in alarmAcks.keys { alarmAcks[id]?[user] = nil }
         devices = devices.filter { $0.value != user }
     }
 }
@@ -665,5 +674,228 @@ extension InMemoryServer {
         next.updatedAt = clock()
         itineraries[save.tripID] = next
         return next
+    }
+}
+
+// MARK: Alarms (mirrors list_trip_alarms / save_trip_alarm / delete_trip_alarm / set_trip_alarm_ack)
+
+extension InMemoryServer {
+    private func canSee(_ alarm: TripAlarm, user: UserID) -> Bool {
+        guard let role = role(of: user, in: alarm.tripId) else { return false }
+        if alarm.createdBy == user { return true }
+        return alarm.kind == .group && (alarm.targetAll || alarm.targetUserIds.contains(user) || role >= .admin)
+    }
+
+    private func view(_ alarm: TripAlarm, for user: UserID) -> TripAlarm {
+        var copy = alarm
+        let leader = alarm.kind == .group && (alarm.createdBy == user || (role(of: user, in: alarm.tripId) ?? .member) >= .admin)
+        copy.acks = (alarmAcks[alarm.id] ?? [:]).values.filter { leader || $0.userId == user }.sorted { $0.userId.uuidString < $1.userId.uuidString }
+        return copy
+    }
+
+    func alarms(_ tripID: TripID, for user: UserID) throws -> [TripAlarm] {
+        try gate()
+        try require(user, tripID)
+        return alarmRecords.values.map(\.alarm).filter { $0.tripId == tripID && canSee($0, user: user) }
+            .sorted { ($0.alarmDate ?? "9999", $0.alarmTime) < ($1.alarmDate ?? "9999", $1.alarmTime) }
+            .map { view($0, for: user) }
+    }
+
+    func saveAlarm(_ draft: AlarmDraft, expectedRevision: Int, by user: UserID) throws -> TripAlarm {
+        try gate()
+        try require(user, draft.tripID, draft.kind == .group ? .admin : .member, allowArchived: false)
+        func invalid(_ message: String) -> AppError { .validation(code: "invalid_alarm", message: message) }
+        let label = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...120).contains(label.count) else { throw invalid("Give the alarm a short name (120 characters max).") }
+        guard draft.note.count <= 500 else { throw invalid("The note must be 500 characters or fewer.") }
+        guard AlarmPlanner.time(draft.alarmTime) != nil else { throw invalid("Choose a real date and time.") }
+        if let date = draft.alarmDate, PostgresDate.parse(date) == nil || date.count != 10 { throw invalid("Choose a real date and time.") }
+        let repeatDays = Array(Set(draft.repeatDays)).sorted()
+        guard repeatDays.allSatisfy({ (1...7).contains($0) }) else { throw invalid("Repeat days must be Monday to Sunday.") }
+        guard (draft.alarmDate == nil) != repeatDays.isEmpty else { throw invalid("Pick a date, or the days it repeats on.") }
+        guard TimeZone(identifier: draft.timezone) != nil else { throw AppError.validation(code: "invalid_timezone", message: nil) }
+        var targetAll = false
+        var targets: [UserID] = [user]
+        if draft.kind == .group {
+            targetAll = draft.targetAll
+            targets = targetAll ? [] : Array(Set(draft.targetUserIds)).sorted { $0.uuidString < $1.uuidString }
+            guard targetAll || !targets.isEmpty else { throw invalid("Choose who this alarm is for.") }
+            let active = Set(trips[draft.tripID]?.activeMembers.map(\.userId) ?? [])
+            guard targets.allSatisfy(active.contains) else { throw invalid("Alarms can only be set for people in this trip.") }
+        }
+        let note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hash = [draft.kind.rawValue, label, note, draft.alarmDate ?? "", draft.alarmTime, repeatDays.map(String.init).joined(separator: ","),
+                    draft.timezone, draft.sound.rawValue, String(targetAll), targets.map(\.uuidString).joined(separator: ","), String(draft.enabled)]
+            .joined(separator: "|")
+        let existing = alarmRecords[draft.id]
+        if expectedRevision == 0 {
+            if let existing {
+                if existing.alarm.tripId == draft.tripID, existing.alarm.createdBy == user, existing.hash == hash { return view(existing.alarm, for: user) }
+                throw AppError.conflict(code: "idempotency_key_reused", currentRevision: nil)
+            }
+            let alarm = TripAlarm(id: draft.id, tripId: draft.tripID, createdBy: user, kind: draft.kind, label: label, note: note.isEmpty ? nil : note,
+                                  alarmDate: draft.alarmDate, alarmTime: draft.alarmTime, repeatDays: repeatDays, timezone: draft.timezone,
+                                  sound: draft.sound, targetAll: targetAll, targetUserIds: targets, enabled: draft.enabled, revision: 1,
+                                  createdAt: clock(), updatedAt: clock())
+            alarmRecords[draft.id] = (alarm, hash)
+            notify(draft.tripID)
+            return view(alarm, for: user)
+        }
+        guard let existing, existing.alarm.tripId == draft.tripID, canSee(existing.alarm, user: user),
+              existing.alarm.kind == .group || existing.alarm.createdBy == user
+        else { throw AppError.notFound }
+        guard existing.alarm.kind == draft.kind else { throw invalid("An alarm can’t switch between personal and group.") }
+        guard existing.alarm.revision == expectedRevision else { throw AppError.conflict(code: "revision_conflict", currentRevision: existing.alarm.revision) }
+        if existing.hash == hash { return view(existing.alarm, for: user) }
+        var alarm = existing.alarm
+        alarm.label = label; alarm.note = note.isEmpty ? nil : note; alarm.alarmDate = draft.alarmDate; alarm.alarmTime = draft.alarmTime
+        alarm.repeatDays = repeatDays; alarm.timezone = draft.timezone; alarm.sound = draft.sound; alarm.targetAll = targetAll
+        if alarm.kind == .group { alarm.targetUserIds = targets }
+        alarm.enabled = draft.enabled; alarm.revision += 1; alarm.updatedAt = clock()
+        alarmRecords[alarm.id] = (alarm, hash)
+        if alarm.kind == .group {
+            // A changed group alarm needs everyone's attention again.
+            alarmAcks[alarm.id] = alarmAcks[alarm.id]?.mapValues { TripAlarmAck(userId: $0.userId, muted: false) }
+        }
+        notify(alarm.tripId)
+        return view(alarm, for: user)
+    }
+
+    func deleteAlarm(_ id: UUID, by user: UserID) throws {
+        try gate()
+        guard let alarm = alarmRecords[id]?.alarm else { return }
+        guard canSee(alarm, user: user) else { throw AppError.notFound }
+        switch alarm.kind {
+        case .personal: guard alarm.createdBy == user else { throw AppError.notFound }
+        case .group: try require(user, alarm.tripId, .admin)
+        }
+        alarmRecords[id] = nil
+        alarmAcks[id] = nil
+        notify(alarm.tripId)
+    }
+
+    func setAlarmAck(_ id: UUID, muted: Bool?, acknowledged: Bool?, occurrence: Date?, by user: UserID) throws -> TripAlarm {
+        try gate()
+        guard let alarm = alarmRecords[id]?.alarm, canSee(alarm, user: user) else { throw AppError.notFound }
+        guard AlarmRules.targets(alarm, user: user) else { throw AppError.notAuthorized(code: "not_alarm_target") }
+        var ack = alarmAcks[id]?[user] ?? TripAlarmAck(userId: user, muted: false)
+        if let muted { ack.muted = muted }
+        if let acknowledged {
+            ack.acknowledgedAt = acknowledged ? clock() : nil
+            ack.acknowledgedOccurrence = acknowledged ? occurrence : nil
+        }
+        alarmAcks[id, default: [:]][user] = ack
+        notify(alarm.tripId)
+        return view(alarm, for: user)
+    }
+}
+
+// MARK: Chat & photos (mirror post/edit/delete_trip_message, set_message_reaction, list_trip_messages,
+// register_trip_photo and list_trip_photos). Kept per server so separate demo sessions and tests never share them.
+
+extension InMemoryServer {
+    func listMessages(_ tripID: TripID, for user: UserID) throws -> [ChatMessage] {
+        try gate()
+        try require(user, tripID)
+        return chatMessages.values.filter { $0.tripId == tripID }
+            .sorted { ($0.sentAt, $0.id.sortKey) < ($1.sentAt, $1.id.sortKey) }
+            .map { withReactions($0) }
+    }
+
+    func postMessage(_ message: ChatMessage, by user: UserID) throws -> ChatMessage {
+        try gate()
+        try require(user, message.tripId)
+        let body = message.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty, message.body.unicodeScalars.count <= ChatMessage.maxLength else { throw AppError.validation(code: "invalid_message", message: nil) }
+        if message.isAnnouncement == true, trips[message.tripId]?.ownerId != user {
+            throw AppError.notAuthorized(code: "announcements_restricted")
+        }
+        if let existing = chatMessages[message.id] {
+            guard existing.tripId == message.tripId, existing.senderId == user else { throw AppError.conflict(code: "message_id_conflict", currentRevision: nil) }
+            var copy = existing
+            copy.reactions = []
+            return copy
+        }
+        let name = trips[message.tripId]?.participant(forUser: user)?.displayName ?? "Someone"
+        let stored = ChatMessage(id: message.id, tripId: message.tripId, senderId: user, senderName: name, body: body,
+                                 sentAt: min(message.sentAt, clock()), createdAt: clock(), isAnnouncement: message.isAnnouncement == true,
+                                 editedAt: nil, deletedAt: nil,
+                                 replyTo: message.replyTo.flatMap { chatMessages[$0]?.tripId == message.tripId ? $0 : nil }, reactions: [])
+        chatMessages[stored.id] = stored
+        return stored
+    }
+
+    func changeMessage(_ id: UUID, body: String?, by user: UserID) throws -> ChatMessage {
+        try gate()
+        guard var message = chatMessages[id] else { throw AppError.notFound }
+        try require(user, message.tripId)
+        guard message.senderId == user else { throw AppError.notAuthorized(code: "not_your_message") }
+        if let body {
+            if message.deletedAt != nil { return message }
+            let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, body.unicodeScalars.count <= ChatMessage.maxLength else { throw AppError.validation(code: "invalid_message", message: nil) }
+            message.body = trimmed
+            message.editedAt = clock()
+        } else {
+            message.body = ""
+            message.deletedAt = message.deletedAt ?? clock()
+        }
+        chatMessages[id] = message
+        return message
+    }
+
+    func setReaction(_ messageID: UUID, emoji: String, on: Bool, by user: UserID) throws {
+        try gate()
+        guard let message = chatMessages[messageID], message.deletedAt == nil else { throw AppError.notFound }
+        try require(user, message.tripId)
+        guard (1...16).contains(emoji.count) else { throw AppError.validation(code: "invalid_reaction", message: nil) }
+        var list = chatReactions[messageID] ?? []
+        if on {
+            if !list.contains(where: { $0.userId == user && $0.emoji == emoji }) {
+                let name = trips[message.tripId]?.participant(forUser: user)?.displayName ?? "Someone"
+                list.append(ChatReaction(emoji: emoji, userId: user, displayName: name))
+            }
+        } else {
+            list.removeAll { $0.userId == user && $0.emoji == emoji }
+        }
+        chatReactions[messageID] = list
+    }
+
+    private func withReactions(_ message: ChatMessage) -> ChatMessage {
+        var copy = message
+        copy.reactions = chatReactions[message.id] ?? []
+        return copy
+    }
+
+    func listPhotos(_ tripID: TripID, for user: UserID) throws -> [TripPhoto] {
+        try gate()
+        try require(user, tripID)
+        return tripPhotos.values.map(\.0).filter { $0.tripId == tripID }
+            .sorted { ($0.takenAt ?? $0.createdAt ?? .distantPast, $0.id.sortKey) < ($1.takenAt ?? $1.createdAt ?? .distantPast, $1.id.sortKey) }
+    }
+
+    func uploadPhoto(_ photo: TripPhoto, data: Data, by user: UserID) throws -> TripPhoto {
+        try gate()
+        try require(user, photo.tripId)
+        if let existing = tripPhotos[photo.id] {
+            guard existing.0.tripId == photo.tripId, existing.0.uploaderId == user else { throw AppError.conflict(code: "photo_id_conflict", currentRevision: nil) }
+            return existing.0
+        }
+        guard !data.isEmpty, data.count <= TripPhoto.maxBytes, (1...10_000).contains(photo.width), (1...10_000).contains(photo.height) else {
+            throw AppError.validation(code: "invalid_photo", message: nil)
+        }
+        var stored = photo
+        stored.uploaderId = user
+        stored.createdAt = clock()
+        stored.byteSize = data.count
+        tripPhotos[photo.id] = (stored, data)
+        return stored
+    }
+
+    func photoData(_ photo: TripPhoto, for user: UserID) throws -> Data {
+        try gate()
+        guard let stored = tripPhotos[photo.id] else { throw AppError.notFound }
+        try require(user, stored.0.tripId)
+        return stored.1
     }
 }

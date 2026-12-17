@@ -27,6 +27,8 @@ final class TripStore {
     /// Bumped on every reload so views can re-query paged data.
     private(set) var version = 0
     var currentUserID: UserID?
+    /// Sends queued writes right after each local write. Tests that script the network turn this off and drain explicitly.
+    var drainsAfterWrites = true
 
     let local: LocalStore
     let sync: SyncEngine
@@ -69,8 +71,17 @@ final class TripStore {
         realtimeTasks.removeAll()
     }
 
+    /// Offline changes that couldn't be saved because the person lost access to the trip first.
+    private(set) var lostChanges: [LostTripChanges] = []
+
+    func dismissLostChanges(_ tripID: TripID) async {
+        try? await local.dismissLostChanges(tripID)
+        await reload()
+    }
+
     func reload() async {
         trips = (try? await local.trips()) ?? []
+        lostChanges = (try? await local.lostChanges()) ?? []
         operations = (try? await local.operations()) ?? []
         version &+= 1
         updateRealtimeSubscriptions()
@@ -206,13 +217,13 @@ final class TripStore {
 
     func deleteTrip(_ trip: Trip) async throws {
         try await backend.trips.deleteTrip(trip.id)
-        try await local.removeTrip(trip.id)
+        try await local.removeTrip(trip.id, keepUnsynced: false)
         await reload()
     }
 
     func leaveTrip(_ trip: Trip, acknowledgeUnsettled: Bool) async throws {
         try await backend.trips.leaveTrip(trip.id, acknowledgeUnsettled: acknowledgeUnsettled)
-        try await local.removeTrip(trip.id)
+        try await local.removeTrip(trip.id, keepUnsynced: false)
         await reload()
     }
 
@@ -289,7 +300,9 @@ final class TripStore {
                                         expectedRevision: expense.revision, createdAt: now(), nextAttemptAt: now())
         let resolution = try await sync.enqueue(operation)
         if case .cancel = resolution { restored.revision -= 2 }
-        try await local.saveExpense(restored, state: resolutionState(resolution))
+        // Undoing a delete can leave an earlier edit (or an already-sent operation) still waiting.
+        let waiting = (try? await local.operation(forEntity: expense.id)) != nil
+        try await local.saveExpense(restored, state: waiting ? .pending : resolutionState(resolution))
         await afterLocalWrite()
     }
 
@@ -324,6 +337,7 @@ final class TripStore {
 
     private func afterLocalWrite() async {
         await reload()
+        guard drainsAfterWrites else { return }
         Task { [sync] in await sync.drain() }
     }
 
