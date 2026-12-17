@@ -77,6 +77,7 @@ struct AppMark: View {
 @MainActor
 struct MainView: View {
     @Environment(AppModel.self) private var app
+    @State private var showTour = WelcomeTourView.shouldShow()
 
     var body: some View {
         @Bindable var app = app
@@ -84,6 +85,7 @@ struct MainView: View {
             if BuildFlavor.isCrew { CrewMainView() } else { PublicMainView() }
         }
         .task(id: app.profile?.displayName) { app.startNearby() }
+        .fullScreenCover(isPresented: $showTour) { WelcomeTourView() }
         .sheet(item: $app.sheet) { sheet in
             switch sheet {
             case .join(let secret): JoinTripView(secret: secret)
