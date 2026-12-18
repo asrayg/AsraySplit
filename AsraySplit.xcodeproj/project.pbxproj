@@ -180,6 +180,8 @@
 		E88CEBF9B5CE9FFCCF02DD15 /* TripGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 033ACDE356AAF935E5F6EAED /* TripGuideView.swift */; };
 		EBE95EEE64AC549EA254A3E9 /* MoneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37F10B6E697D97C61E78CCEF /* MoneyTests.swift */; };
 		EE2CF956C5A7FF191A2E4835 /* AppIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3CAF42FA10951AEE778E0C0 /* AppIconTests.swift */; };
+		EFDAAD0CF9F8ACCB454B9B6F /* GoogleSignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7929A2A95DBA9E9F0D7F5E10 /* GoogleSignInTests.swift */; };
+		F1431BE59D8A968B66D52F1D /* GoogleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92257283CBF64A082F52A6F /* GoogleSignIn.swift */; };
 		F191448DA781D19857B482C9 /* AsraySplitShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B370BFFE3E7308B91FEBC265 /* AsraySplitShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F1F572B4F36B22492ED01A92 /* TripsHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD341819EEFB724770337592 /* TripsHomeView.swift */; };
 		F2F2A339FA2888D349D62439 /* ScanReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CF8FF930C3E9C6E9B7F7F6F /* ScanReviewView.swift */; };
@@ -325,6 +327,7 @@
 		73C227912931BDC1389ED9E6 /* TagNormalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagNormalizationTests.swift; sourceTree = "<group>"; };
 		74CF5B6DBD89581EA0DA025D /* ItineraryValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryValidator.swift; sourceTree = "<group>"; };
 		75E27D9CACEEB0EB66C64E98 /* ContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContractTests.swift; sourceTree = "<group>"; };
+		7929A2A95DBA9E9F0D7F5E10 /* GoogleSignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignInTests.swift; sourceTree = "<group>"; };
 		797F2727644446866EF27A8B /* PhotoEditRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoEditRenderer.swift; sourceTree = "<group>"; };
 		79AC37F01B7997EA35FA8476 /* PhotoEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoEditorTests.swift; sourceTree = "<group>"; };
 		79D1AE2E74BE516E399DAC0B /* LocationSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationSharing.swift; sourceTree = "<group>"; };
@@ -419,6 +422,7 @@
 		E779A2A63EC8B06E4C9E025D /* snow_day.cube */ = {isa = PBXFileReference; path = snow_day.cube; sourceTree = "<group>"; };
 		E8C9EF6D247ABC0781EBC937 /* alarm-beacon.caf */ = {isa = PBXFileReference; path = "alarm-beacon.caf"; sourceTree = "<group>"; };
 		E8E14A5F77159C96AC8A151D /* PhotoEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoEditorModel.swift; sourceTree = "<group>"; };
+		E92257283CBF64A082F52A6F /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		E9D192CB3F68E6101C451DCC /* PlaceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceModels.swift; sourceTree = "<group>"; };
 		E9EA5E377DB24EA3676306A6 /* JoinTripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JoinTripView.swift; sourceTree = "<group>"; };
 		EA96B1C8B2583FB92E39E5D9 /* ItineraryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItineraryUITests.swift; sourceTree = "<group>"; };
@@ -488,6 +492,7 @@
 				D33A51F53BBA8770A4DD550B /* ChatLayoutTests.swift */,
 				520D393E9935FE6F8AD84AC7 /* ChatStoreTests.swift */,
 				A01E45EFDE442F3726E2B3BA /* EasterEggTests.swift */,
+				7929A2A95DBA9E9F0D7F5E10 /* GoogleSignInTests.swift */,
 				81603CD4F6BA71A6B4DC151E /* InMemoryAuthTests.swift */,
 				223AEB238C365C8EEAF989E5 /* PasswordAuthTests.swift */,
 				79AC37F01B7997EA35FA8476 /* PhotoEditorTests.swift */,
@@ -606,6 +611,7 @@
 			isa = PBXGroup;
 			children = (
 				A7743A3EFE2495430991AAF3 /* EmailPasswordForm.swift */,
+				E92257283CBF64A082F52A6F /* GoogleSignIn.swift */,
 				BA4CE7AD8E6E74CB1BAF7F96 /* SignInView.swift */,
 			);
 			path = Auth;
@@ -1255,6 +1261,7 @@
 				1E7AA0885B4007E97A606125 /* ExpenseEditorView.swift in Sources */,
 				5FC81767CE6B80BF4978BE03 /* ExpenseFilter.swift in Sources */,
 				31600659FCE673445225A9BC /* GoogleDocLink.swift in Sources */,
+				F1431BE59D8A968B66D52F1D /* GoogleSignIn.swift in Sources */,
 				B7A337E56A8FA36E47D5CBAB /* InMemoryBackend.swift in Sources */,
 				2D8277863BC1515C20656929 /* InMemoryServer.swift in Sources */,
 				9D86AC9C3A53BFE4CAA5B63F /* InsightsView.swift in Sources */,
@@ -1352,6 +1359,7 @@
 				2B6B0B4C84740F0CAD7A8B8D /* ContractTests.swift in Sources */,
 				3619BD6B23497D74A165F2CA /* EasterEggTests.swift in Sources */,
 				705CF52A3B2E99911FC9D011 /* FeatureLogicTests.swift in Sources */,
+				EFDAAD0CF9F8ACCB454B9B6F /* GoogleSignInTests.swift in Sources */,
 				93F3471EEBF3C5BC425CE2DB /* InMemoryAuthTests.swift in Sources */,
 				612B11D1F77A4B8545C13A96 /* ItineraryImportTests.swift in Sources */,
 				873D9472EF2F43D8129989E7 /* ItineraryPlusTests.swift in Sources */,

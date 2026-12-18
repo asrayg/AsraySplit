@@ -5,6 +5,8 @@ CURRENT_PROJECT_VERSION = 2026112803
 SUPABASE_HOST =
 SUPABASE_PUBLISHABLE_KEY =
 INVITE_HOST = asraysplit.asraygopa.com
+// Google sign-in: the iOS OAuth client's id (before ".apps.googleusercontent.com"). Public, not a secret.
+GOOGLE_IOS_CLIENT_ID = 947714277245-tjqtehipgc4euonmm9vjkuau24q1c982
 // Where in-app "Report" and support emails go. Must be set before App Store submission.
 SUPPORT_EMAIL = asray@the-brik.com
 APNS_ENVIRONMENT = development
