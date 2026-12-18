@@ -126,6 +126,9 @@ final class PhoneLink: TripService, LedgerService, ChatService, PhotoService, It
     func requestPaymentReminder(tripID: TripID, debtor: ParticipantID) async throws -> ReminderResult {
         try await call { try await inner.requestPaymentReminder(tripID: tripID, debtor: debtor) }
     }
+    func parsePayments(tripID: TripID, text: String) async throws -> ParsedPayments {
+        try await call { try await inner.parsePayments(tripID: tripID, text: text) }
+    }
 
     // ChatService
     func listMessages(tripID: TripID) async throws -> [ChatMessage] { try await call { try await inner.listMessages(tripID: tripID) } }

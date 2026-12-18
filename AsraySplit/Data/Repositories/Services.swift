@@ -89,8 +89,16 @@ protocol LedgerService: Sendable {
     func fetchSuggestedSettlements(tripID: TripID) async throws -> [SuggestedTransfer]
     func fetchSummary(tripID: TripID) async throws -> TripSummary?
     func fetchActivity(tripID: TripID, beforeID: Int64?, limit: Int) async throws -> [ActivityEvent]
-    /// Emails a member who owes money a reminder (at most once a day per trip).
+    /// Reminds a member who owes money by push and/or email (at most once a day per trip).
     func requestPaymentReminder(tripID: TripID, debtor: ParticipantID) async throws -> ReminderResult
+    /// "Record several payments": turns typed or dictated notes into payments with AsraySplit's cloud reader
+    /// (members only, metered). The result is untrusted and is shown for review; nothing is recorded here.
+    func parsePayments(tripID: TripID, text: String) async throws -> ParsedPayments
+}
+
+enum PaymentTextLimits {
+    /// Same limit as the parse-payments function.
+    static let maxText = 4000
 }
 
 struct PreparedReceipt: Sendable {
@@ -184,6 +192,8 @@ struct ReminderResult: Codable, Equatable, Sendable {
     var queued: Bool
     /// no_account, settled, opted_out, already_reminded_today
     var reason: String?
+    /// What went out: "push", "email" (migration 20261221000100; absent from older servers).
+    var channels: [String]? = nil
 }
 
 protocol AccountService: Sendable {

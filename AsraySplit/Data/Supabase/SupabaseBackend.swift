@@ -353,6 +353,17 @@ final class SupabaseBackend: AlarmService, AuthService, TripService, LedgerServi
         try await rpc("request_payment_reminder", ["p_trip_id": Self.json(tripID), "p_debtor_participant_id": Self.json(debtor)])
     }
 
+    func parsePayments(tripID: TripID, text: String) async throws -> ParsedPayments {
+        let data: Data = try await call {
+            try await client.functions.invoke("parse-payments", options: FunctionInvokeOptions(body: [
+                "trip_id": tripID.uuidString.lowercased(), "text": String(text.prefix(PaymentTextLimits.maxText)),
+            ])) { data, _ in data }
+        }
+        do { return try JSONCoding.decoder.decode(ParsedPayments.self, from: data) } catch {
+            throw AppError.validation(code: "parse_invalid_output", message: nil)
+        }
+    }
+
     // MARK: ReceiptService
 
     private static let bucket = "receipts"

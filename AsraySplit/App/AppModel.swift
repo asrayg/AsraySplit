@@ -29,6 +29,8 @@ enum SheetRoute: Identifiable, Equatable {
     /// Opens the review for a scan job already started (e.g. an item shared from another app).
     case reviewScan(TripID, jobID: UUID)
     case settleUp(TripID, SuggestedTransfer?)
+    /// "Record several payments" from typed or dictated notes.
+    case batchPayments(TripID)
 
     var id: String {
         switch self {
@@ -39,6 +41,7 @@ enum SheetRoute: Identifiable, Equatable {
         case .scanReceipt(let trip): "scan-\(trip?.uuidString ?? "")"
         case .reviewScan(let trip, let job): "review-\(trip)-\(job)"
         case .settleUp(let trip, let transfer): "settle-\(trip)-\(transfer?.id ?? "")"
+        case .batchPayments(let trip): "batch-payments-\(trip)"
         }
     }
 }

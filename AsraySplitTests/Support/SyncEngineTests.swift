@@ -280,7 +280,7 @@ final class SyncEngineTests: XCTestCase {
         await a.store.sync.drain(force: true)
         let debtor = try XCTUnwrap(b.store.me(in: trip)?.id ?? a.store.trip(trip.id)?.participant(forUser: b.userID)?.id)
         let first = try await a.backend.requestPaymentReminder(tripID: trip.id, debtor: debtor)
-        XCTAssertEqual(first, ReminderResult(queued: true, reason: nil))
+        XCTAssertEqual(first, ReminderResult(queued: true, reason: nil, channels: ["push"]))
         let second = try await a.backend.requestPaymentReminder(tripID: trip.id, debtor: debtor)
         XCTAssertEqual(second.reason, "already_reminded_today")
         do {

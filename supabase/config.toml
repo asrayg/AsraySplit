@@ -80,6 +80,9 @@ verify_jwt = true
 [functions.parse-itinerary]
 verify_jwt = true
 
+[functions.parse-payments]
+verify_jwt = true
+
 [functions.exchange-rates]
 verify_jwt = true
 
