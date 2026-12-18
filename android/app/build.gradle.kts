@@ -35,7 +35,7 @@ android {
         buildConfigField("String", "INVITE_HOST", "\"${secret("INVITE_HOST", "asraysplit.asraygopa.com")}\"")
         buildConfigField("String", "SUPPORT_EMAIL", "\"${secret("SUPPORT_EMAIL", "asray@the-brik.com")}\"")
         // Web OAuth client ID used by Credential Manager's "Sign in with Google" (a public identifier, not a secret).
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID")}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID", "947714277245-u5er8hv4si13kvqn1a9vnc2hguic9cda.apps.googleusercontent.com")}\"")
     }
 
     buildTypes {
