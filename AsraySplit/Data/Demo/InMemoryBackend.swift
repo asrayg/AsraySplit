@@ -217,6 +217,13 @@ final class InMemoryBackend: AlarmService, AuthService, TripService, LedgerServi
         try await server.requestReminder(tripID, debtor: debtor, by: user())
     }
 
+    /// Demo mode never calls an AI provider: plain "Maya paid Sam 40" lines are read deterministically.
+    func parsePayments(tripID: TripID, text: String) async throws -> ParsedPayments {
+        let trip = try await fetchTrip(tripID)
+        let me = try trip.participant(forUser: user())?.id
+        return DemoPaymentParser.parse(String(text.prefix(PaymentTextLimits.maxText)), trip: trip, me: me)
+    }
+
     // MARK: ReceiptService
 
     func uploadReceipt(_ receipt: PreparedReceipt, tripID: TripID) async throws -> ReceiptRegistration {

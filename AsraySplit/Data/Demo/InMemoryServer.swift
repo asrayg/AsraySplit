@@ -551,7 +551,7 @@ actor InMemoryServer {
         let key = "\(tripID)-\(debtorUser)-\(PostgresDate.day(clock()))"
         guard reminders[key] == nil else { return ReminderResult(queued: false, reason: "already_reminded_today") }
         reminders[key] = clock()
-        return ReminderResult(queued: true, reason: nil)
+        return ReminderResult(queued: true, reason: nil, channels: ["push"])
     }
 
     // MARK: Receipts

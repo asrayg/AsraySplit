@@ -73,7 +73,7 @@ enum DeepLink: Equatable, Sendable {
         if kind.hasPrefix("expense_"), let entity = (userInfo["entity_id"] as? String).flatMap(UUID.init(uuidString:)) {
             return .expense(trip, entity)
         }
-        if kind.hasPrefix("settlement_") { return .balances(trip) }
+        if kind.hasPrefix("settlement_") || kind == "payment_reminder" { return .balances(trip) }
         return .trip(trip)
     }
 }

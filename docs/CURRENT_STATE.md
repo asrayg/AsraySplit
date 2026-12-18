@@ -60,6 +60,10 @@ equal split; a Share Extension accepts receipt screenshots, PDFs and text from a
 **Email (Resend)** — auth emails via Resend SMTP; queued, idempotent settle-up reminder emails (daily after a
 trip ends, plus a "Remind" action for the person owed) with signed one-click unsubscribe.
 
+**Settle up** — "Remind" sends a push and/or email; Balances shares a plain-text settle-up summary (everyone's,
+or just yours); "Record several payments" reads typed or dictated notes with the `parse-payments` AI function,
+shows every payment for review and edit, then records each through the normal offline-safe settlement path.
+
 **M8 (partial)** — adaptive light/dark + increased-contrast palette, Dynamic Type-friendly fonts, 44pt
 targets, VoiceOver labels on custom controls, no color-only meaning for balances, original app icon,
 privacy manifest, privacy/terms/support pages (`web/`).

@@ -42,6 +42,15 @@ queues one immediately (max once per debtor per trip per day). Emails carry a si
 link (`List-Unsubscribe` + `email-unsubscribe` function) and respect the in-app "Email me settle-up
 reminders" toggle. Without `RESEND_API_KEY` jobs are marked `skipped`, never retried forever.
 
+Since migration 20261221000100 "Remind" also queues a `payment_reminder` push to the debtor ("Asray: you owe
+me €42.10 for Lisbon"; "Asray reminded you to settle up" on the lock screen unless they show details). It
+respects push on/off, the Payments category, trip mutes and quiet hours. One reminder per debtor per trip per
+day across both channels; `opted_out` only when neither email nor push can reach them.
+
+"Record several payments" uses the `parse-payments` function (POST `{trip_id, text}` with the user's JWT →
+`{items, unparsed}`), metered by `begin_payment_parse` (`payment_parses_per_day`/`_per_month` in
+`private.app_limits`). It needs `OPENAI_API_KEY` (optional `PAYMENTS_MODEL`); it records nothing itself.
+
 One-time Vault setup so pg_cron can call the `maintenance` function (run in the SQL editor of each project;
 these are secrets, so they are deliberately not in migrations):
 

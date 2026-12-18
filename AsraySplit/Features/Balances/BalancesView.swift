@@ -36,13 +36,13 @@ struct BalancesView: View {
                         .disabled(trip.isArchived)
                         .swipeActions {
                             if canRemind(transfer, in: trip) {
-                                Button { Task { await remind(transfer, in: trip) } } label: { Label("Remind", systemImage: "envelope") }
+                                Button { Task { await remind(transfer, in: trip) } } label: { Label("Remind", systemImage: "bell") }
                                     .tint(Color.brand)
                             }
                         }
                         .contextMenu {
                             if canRemind(transfer, in: trip) {
-                                Button { Task { await remind(transfer, in: trip) } } label: { Label("Send reminder email", systemImage: "envelope") }
+                                Button { Task { await remind(transfer, in: trip) } } label: { Label("Send a reminder", systemImage: "bell") }
                             }
                         }
                     }
@@ -97,8 +97,19 @@ struct BalancesView: View {
             .screenBackground()
             .navigationTitle("Balances")
             .toolbar {
-                if !trip.isArchived {
-                    Button("Record payment") { app.sheet = .settleUp(trip.id, nil) }
+                ToolbarItemGroup(placement: .primaryAction) {
+                    ShareLink(item: SettleUpShareText.summary(trip: trip, transfers: snapshot.suggestions, link: tripLink(trip))) {
+                        Label("Share settle-up", systemImage: "square.and.arrow.up")
+                    }
+                    if !trip.isArchived {
+                        Menu {
+                            Button { app.sheet = .settleUp(trip.id, nil) } label: { Label("Record payment", systemImage: "plus") }
+                            Button { app.sheet = .batchPayments(trip.id) } label: { Label("Record several payments", systemImage: "text.badge.plus") }
+                        } label: {
+                            Label("Record payment", systemImage: "plus.circle")
+                        }
+                        .accessibilityIdentifier("record-payment-menu")
+                    }
                 }
             }
             .refreshable { await store.refresh(tripID: tripID) }
@@ -140,8 +151,21 @@ struct BalancesView: View {
                 }
             }
         } footer: {
-            Text("Tap someone to settle up.")
+            if let text = SettleUpShareText.mine(trip: trip, me: me, transfers: owedToMe + iOwe, link: tripLink(trip)) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Tap someone to settle up.")
+                    Spacer()
+                    ShareLink(item: text) { Label("Share mine", systemImage: "square.and.arrow.up") }
+                        .accessibilityLabel("Share your payments")
+                }
+            } else {
+                Text("Tap someone to settle up.")
+            }
         }
+    }
+
+    private func tripLink(_ trip: Trip) -> URL? {
+        SettleUpShareText.tripLink(tripID: trip.id, host: app.env.config.inviteHost)
     }
 
     private func debtRow(trip: Trip, name: String, text: LocalizedStringKey, debt: SuggestedTransfer, color: Color, currency: CurrencyCode) -> some View {
@@ -160,7 +184,7 @@ struct BalancesView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The person owed (or an admin) can email a member with an account who owes money.
+    /// The person owed (or an admin) can remind a member with an account who owes money (push and/or email).
     private func canRemind(_ transfer: SuggestedTransfer, in trip: Trip) -> Bool {
         let me = store.me(in: trip)?.id
         let debtorIsMember = trip.activeMembers.contains { $0.participantId == transfer.from }
@@ -172,10 +196,10 @@ struct BalancesView: View {
             let result = try await app.env.backend.ledger.requestPaymentReminder(tripID: trip.id, debtor: transfer.from)
             let name = trip.name(of: transfer.from)
             let message: String = switch (result.queued, result.reason) {
-            case (true, _): String(localized: "Reminder sent to \(name)")
+            case (true, _): String(localized: "Reminded \(name)")
             case (_, "already_reminded_today"): String(localized: "\(name) was already reminded today")
-            case (_, "opted_out"): String(localized: "\(name) has turned off reminder emails")
-            case (_, "no_account"): String(localized: "\(name) doesn’t have an account to email")
+            case (_, "opted_out"): String(localized: "\(name) has turned off payment reminders")
+            case (_, "no_account"): String(localized: "\(name) doesn’t have an account to remind")
             default: String(localized: "\(name) is already settled up")
             }
             app.show(Toast(message: message, style: result.queued ? .success : .info))

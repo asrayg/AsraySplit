@@ -6,7 +6,7 @@ export interface PushJob {
   user_id: string;
   trip_id: string | null;
   kind: string;
-  payload: { trip_id?: string; entity_id?: string | null; kind?: string; activity_id?: number; title?: string; body?: string };
+  payload: { trip_id?: string; entity_id?: string | null; kind?: string; activity_id?: number; title?: string; body?: string; safe_body?: string };
 }
 
 export interface PushContext {
@@ -34,14 +34,16 @@ const GENERIC: Record<string, string> = {
   alarm_changed: "Your trip leader changed an alarm",
   itinerary_updated: "The trip plan was updated",
   photos_expiring: "Trip photos will be removed soon",
+  payment_reminder: "You have a payment reminder",
 };
 
 export function buildAPNsPayload(job: PushJob, context: PushContext): Record<string, unknown> {
   const generic = GENERIC[job.kind] ?? "Your trip was updated";
   // The database writes readable text into the job (who/what/how much for money, the message for chat).
   // Money text is shown only to people who allowed lock-screen details; chat and photo text always is.
-  const isMoney = job.kind.startsWith("expense_") || job.kind.startsWith("settlement_");
-  let body = isMoney && !context.showDetails ? generic : (job.payload.body ?? generic);
+  const isMoney = job.kind.startsWith("expense_") || job.kind.startsWith("settlement_") || job.kind === "payment_reminder";
+  // `safe_body` is the database's detail-free wording (e.g. "Asray reminded you to settle up").
+  let body = isMoney && !context.showDetails ? (job.payload.safe_body ?? generic) : (job.payload.body ?? generic);
   let title = isMoney && !context.showDetails ? (context.tripName ?? "AsraySplit") : (job.payload.title ?? context.tripName ?? "AsraySplit");
   if (context.showDetails && context.description) {
     body = `${context.actorName ?? "Someone"}: ${context.description}${context.amountText ? ` · ${context.amountText}` : ""}`;

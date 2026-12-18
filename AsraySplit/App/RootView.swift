@@ -95,6 +95,7 @@ struct MainView: View {
             case .scanReceipt(let trip): ScanReceiptView(initialTripID: trip)
             case .reviewScan(let trip, let job): ScanReceiptView(initialTripID: trip, initialJobID: job)
             case .settleUp(let trip, let transfer): SettleUpView(tripID: trip, suggestion: transfer)
+            case .batchPayments(let trip): BatchPaymentsView(tripID: trip)
             }
         }
     }
