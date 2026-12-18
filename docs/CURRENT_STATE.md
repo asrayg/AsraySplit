@@ -100,6 +100,12 @@ privacy manifest, privacy/terms/support pages (`web/`).
   device; VoiceOver behaviour of charts is basic.
 - **Share Extension** needs a signed build with the App Group (`group.<bundle id>`) registered in the
   developer account; unsigned/CI builds compile it but sharing is unavailable.
+- **Home-screen widget** (`AsraySplitWidgets`, bundle id `$(APP_BUNDLE_ID).widgets`) shows the trip photo,
+  "Day N of M" / "In N days", the next plan stop and the person's balance. The app writes a snapshot
+  (`Widget/snapshot.json` + ≤500 KB photos) into the same App Group on every store reload and when it goes to
+  the background; the widget never signs in or calls the network. Sign-out and account deletion wipe it.
+  Plans are fetched for trips within two weeks and cached for 15 minutes. Not yet checked on a device:
+  adding it from the gallery, lock-screen families, and timeline roll-over while the app stays closed.
 - **Resend** needs a verified domain and secrets (docs/OPERATIONS.md).
 - **Push** requires APNs keys as function secrets and the `maintenance` cron (pg_cron + pg_net + Vault).
 - **AI provider fallback:** a single provider (OpenAI) with on-device OCR as the fallback.

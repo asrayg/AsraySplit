@@ -43,6 +43,8 @@ targets:
         product: Supabase
       - target: AsraySplitShare
         embed: true
+      - target: AsraySplitWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -80,6 +82,29 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         APPLICATION_EXTENSION_API_ONLY: YES
         PRODUCT_NAME: AsraySplitShare
+  AsraySplitWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AsraySplitWidgets
+      - path: AsraySplit/Core/Widget
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Staging: Config/Staging.xcconfig
+      Release: Config/Release.xcconfig
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widgets
+        INFOPLIST_FILE: AsraySplitWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AsraySplitWidgets/AsraySplitWidgets.entitlements
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        PRODUCT_NAME: AsraySplitWidgets
+        SWIFT_EMIT_LOC_STRINGS: NO
   AsraySplitTests:
     type: bundle.unit-test
     platform: iOS

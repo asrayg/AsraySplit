@@ -95,6 +95,7 @@ extension AppModel {
         }
         let plan: TripItinerary? = if let itinerary { itinerary } else { try? await env.backend.itinerary.fetchItinerary(tripID: tripID) }
         guard let plan else { return }
+        env.store.widgets?.didLoad(plan, store: env.store)
         let reminders = PlanReminders.make(tripID: trip.id, tripName: trip.name, timezone: trip.timezone, days: plan.days)
         await env.notifications.schedulePlanReminders(reminders, tripID: tripID)
     }
