@@ -21,6 +21,7 @@ import com.asray.asraysplit.core.model.Receipt
 import com.asray.asraysplit.core.model.ReceiptDuplicate
 import com.asray.asraysplit.core.model.ReceiptRegistration
 import com.asray.asraysplit.core.model.ReminderResult
+import com.asray.asraysplit.core.model.PaymentParseResult
 import com.asray.asraysplit.core.model.ServerBalance
 import com.asray.asraysplit.core.model.Settlement
 import com.asray.asraysplit.core.model.Trip
@@ -99,6 +100,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import com.asray.asraysplit.core.model.TripAlarm
 import com.asray.asraysplit.core.model.AlarmDraft
 import com.asray.asraysplit.data.AlarmService
@@ -373,6 +375,33 @@ class SupabaseBackend private constructor(val client: SupabaseClient) : AlarmSer
         mapOf("p_trip_id" to id(tripId), "p_before_id" to (beforeId?.let(::JsonPrimitive) ?: JsonNull), "p_limit" to JsonPrimitive(limit)))
     override suspend fun requestPaymentReminder(tripId: TripID, debtor: ParticipantID) =
         rpc("request_payment_reminder", ReminderResult.serializer(), mapOf("p_trip_id" to id(tripId), "p_debtor_participant_id" to id(debtor)))
+
+    override suspend fun parsePayments(tripId: TripID, text: String): PaymentParseResult {
+        val body = buildJsonObject { put("trip_id", tripId.sortKey); put("text", text) }
+        val response = try { client.functions.invoke("parse-payments", body) } catch (t: Throwable) { throw functionError(t) }
+        return try { JsonCoding.json.decodeFromString(PaymentParseResult.serializer(), response.bodyAsText()) }
+        catch (e: Exception) { throw AppError.Server("The payment reader sent back something unexpected. Try again.") }
+    }
+
+    /**
+     * Edge Functions answer errors as `{ "code", "message" }` with a matching status (supabase/functions/_shared/http.ts).
+     * Keep the function's own message where it's meant for people.
+     */
+    private fun functionError(t: Throwable): AppError {
+        if (t !is RestException) return map(t)
+        val body = runCatching { JsonCoding.json.parseToJsonElement(t.error) as? JsonObject }.getOrNull()
+        val code = (body?.get("code") as? JsonPrimitive)?.contentOrNull
+        val message = (body?.get("message") as? JsonPrimitive)?.contentOrNull
+        return when (t.statusCode) {
+            401 -> AppError.NotAuthenticated
+            403 -> AppError.NotAuthorized(code ?: "forbidden")
+            404 -> AppError.NotFound
+            400, 413, 422 -> AppError.Validation(code ?: "invalid_request", message)
+            429 -> AppError.RateLimited(message ?: "You’ve read a lot of payments in a short time. Try again in a few minutes.")
+            503 -> AppError.Server(message ?: "The payment reader is busy. Try again in a moment.")
+            else -> AppError.Server(message)
+        }
+    }
     // endregion
 
     // region Receipts

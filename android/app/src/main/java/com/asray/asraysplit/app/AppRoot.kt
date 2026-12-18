@@ -136,6 +136,7 @@ private fun MainNav(app: AppModel) {
             )) { e ->
                 SettleUpScreen(uuid(e.arguments?.getString("tripId"))!!, uuid(e.arguments?.getString("from")), uuid(e.arguments?.getString("to")), e.arguments?.getString("amount")?.toLongOrNull())
             }
+            composable(Routes.SETTLE_BATCH) { e -> com.asray.asraysplit.features.money.BatchPaymentsScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.ACTIVITY) { e -> ActivityScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.RECEIPTS) { e -> ReceiptsScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.INSIGHTS) { e -> InsightsScreen(uuid(e.arguments?.getString("tripId"))!!) }
