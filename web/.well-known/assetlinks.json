@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.asray.asraysplit",
+      "sha256_cert_fingerprints": [
+        "BB:B5:E6:06:37:C7:0F:78:0D:0A:FA:FB:A6:92:2B:F8:E4:3F:37:AA:95:5D:16:3E:E5:0B:7E:77:62:1A:F1:F3"
+      ]
+    }
+  }
+]
