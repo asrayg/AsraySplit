@@ -5,8 +5,10 @@ import UIKit
 /// `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in project.yml) and an `IconPreview-<Name>` image for the picker.
 /// Regenerate the artwork with `sh scripts/make-app-icons.sh`.
 enum AppIconChoice: String, CaseIterable, Identifiable {
-    /// The midnight cat with a mimosa.
+    /// The crew group photo (the App Store icon).
     case standard = "Default"
+    /// Cats holding a mimosa.
+    case midnight = "Midnight"
     case brunch = "Brunch"
     case sunset = "Sunset"
     case line = "Line"
@@ -19,7 +21,7 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     var alternateIconName: String? { self == .standard ? nil : "AppIcon-\(rawValue)" }
     var previewImageName: String { "IconPreview-\(rawValue)" }
     /// The crew build's primary icon is the group photo, so its "default" is called Crew.
-    var title: LocalizedStringKey { self == .standard && BuildFlavor.isCrew ? "Crew" : LocalizedStringKey(rawValue) }
+    var title: LocalizedStringKey { self == .standard ? "Crew" : LocalizedStringKey(rawValue) }
 
     /// The primary icon as compiled into this build (the photo in the crew build), else the bundled preview.
     var previewImage: Image {

@@ -1,8 +1,7 @@
 #!/bin/sh
 # Regenerates every app icon and its Settings → App icon preview.
-# The cat-with-a-mimosa icons are drawn in scripts/icons/cat_mimosa.py and rendered with headless Chrome.
-# "Classic" is the earlier coral ticket (scripts/make-ticket-icon.py). The crew build's photo icon (AppIcon-Crew)
-# is a photo, not generated, so it isn't touched.
+# Alternates: the cat-with-a-mimosa icons are drawn in scripts/icons/cat_mimosa.py and rendered with headless Chrome.
+# "Classic" is the earlier coral ticket (scripts/make-ticket-icon.py). AppIcon-Crew is a photo, not generated.
 set -eu
 cd "$(dirname "$0")/.."
 A=AsraySplit/Resources/Assets.xcassets
@@ -15,7 +14,10 @@ render() { # svg-name appiconset file preview-name
   preview "$2" "$3" "$4"
 }
 preview() { sips -Z 240 "$A/$1.appiconset/$2" --out "$A/IconPreview-$3.imageset/IconPreview-$3.png" >/dev/null; }
-render midnight AppIcon AppIcon-1024.png Default
+# The main icon is the crew group photo (AppIcon-Crew), the same as the TestFlight build.
+python3 -c "from PIL import Image; Image.open('$A/AppIcon-Crew.appiconset/AppIcon-Crew-1024.png').convert('RGB').save('$A/AppIcon.appiconset/AppIcon-1024.png')"
+preview AppIcon AppIcon-1024.png Default
+render midnight AppIcon-Midnight AppIcon-Midnight-1024.png Midnight
 render brunch AppIcon-Brunch AppIcon-Brunch-1024.png Brunch
 render sunset AppIcon-Sunset AppIcon-Sunset-1024.png Sunset
 render line AppIcon-Line AppIcon-Line-1024.png Line
