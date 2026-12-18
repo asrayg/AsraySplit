@@ -16,7 +16,7 @@ final class ScreenshotTests: XCTestCase {
 
     private func run(contentSize: String?, suffix: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting"] + (contentSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
+        app.launchArguments = ["-uiTesting", "-demoShowcase"] + (contentSize.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         app.launch()
         if app.tabBars.buttons["Plan"].waitForExistence(timeout: 8) {
             // Crew flavor opens on its one trip.
