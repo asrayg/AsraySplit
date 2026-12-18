@@ -62,7 +62,11 @@ class AlarmReceiver : BroadcastReceiver() {
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.Default).launch {
-                    try { AndroidAlarmScheduler(context).restore() } finally { pending.finish() }
+                    try {
+                        AndroidAlarmScheduler(context).restore()
+                        // The clock or zone moved: the trip widget's "Day N" and next plan item may have too.
+                        runCatching { com.asray.asraysplit.features.widget.WidgetUpdater.refresh(context) }
+                    } finally { pending.finish() }
                 }
             }
         }

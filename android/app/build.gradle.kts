@@ -100,6 +100,10 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)
+    // Home-screen trip widget (Glance) and its scheduled refreshes.
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
+    implementation(libs.androidx.work)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

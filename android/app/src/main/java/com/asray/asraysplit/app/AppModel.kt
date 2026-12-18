@@ -121,6 +121,8 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     var pendingPrefill: com.asray.asraysplit.features.money.ExpensePrefill? = null
     /** Invite secret from a deep link that arrived before sign-in. */
     val pendingJoin = MutableStateFlow<String?>(null)
+    /** Trip to open from a widget tap (`asraysplit://trip/<id>`). */
+    val pendingTrip = MutableStateFlow<java.util.UUID?>(null)
     private val _env = MutableStateFlow<AppEnvironment?>(null)
     val env: StateFlow<AppEnvironment?> = _env
     val supabase: SupabaseBackend? = if (!forceDemo && SupabaseBackend.isConfigured) runCatching { SupabaseBackend.create() }.getOrNull() else null
@@ -130,6 +132,8 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     private val network: NetworkStatus = context?.let { AndroidNetworkStatus(it) } ?: AlwaysOnline
     val settings: android.content.SharedPreferences? = context?.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val scheduler: AlarmScheduling = context?.let { AndroidAlarmScheduler(it) } ?: NoAlarmScheduling
+    /** Home-screen widget snapshot writer; null without an Android context (unit tests). */
+    val widgets: com.asray.asraysplit.features.widget.WidgetPublisher? = context?.let { com.asray.asraysplit.features.widget.WidgetPublisher(it, scope) }
     private var demoSaveJob: Job? = null
     private val demoFile get() = context?.filesDir?.let { java.io.File(it, "demo/server.json") }
 
@@ -147,7 +151,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
             backend.stateChanges().collect { state ->
                 when (state) {
                     is AuthState.SignedIn -> if (_env.value?.userId != state.userId && !isDemo) openSession(backend.asBackend(), state.userId)
-                    AuthState.SignedOut -> if (!isDemo) { closeSession(); phase.value = Phase.SignedOut }
+                    AuthState.SignedOut -> if (!isDemo) { closeSession(); widgets?.wipe(); phase.value = Phase.SignedOut }
                     AuthState.Unknown -> Unit
                 }
             }
@@ -178,6 +182,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         store.start()
         startAlarms(env)
         registerPush(env)
+        widgets?.attach(env)
     }
 
     /** FCM (or nothing, when the build has no Firebase config or there's no Android context). */
@@ -194,7 +199,13 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     fun pushTokenChanged() { _env.value?.let { registerPush(it) } }
 
     /** An alarm or plan push arrived: re-read alarms so this phone rings at the new times. */
-    fun pushWake() { _env.value?.let { env -> scope.launch { runCatching { env.alarms.refreshAll() } } } }
+    fun pushWake() {
+        _env.value?.let { env -> scope.launch { runCatching { env.alarms.refreshAll() } } }
+        widgets?.publishNow(refreshPlans = true)
+    }
+
+    /** The app left the screen: make sure the home-screen widget has the latest numbers and plan. */
+    fun backgrounded() { widgets?.publishNow(refreshPlans = true) }
 
     /** Re-reads every trip's alarms once trips load, and keeps re-planning rings as trips change. */
     private fun startAlarms(env: AppEnvironment) {
@@ -212,6 +223,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     }
 
     private fun closeSession() {
+        widgets?.detach()
         _env.value?.store?.stop()
         (_env.value?.local as? RoomLocalStore)?.close()
         _env.value = null
@@ -240,6 +252,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
             phase.value = Phase.Ready
             store.start()
             startAlarms(env)
+            widgets?.attach(env)
             persistDemo(demo)
         }
     }
@@ -281,6 +294,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
             runCatching { _env.value?.store?.wipeLocalData() }
             closeSession()
             if (!wasDemo) runCatching { supabase?.signOut() }
+            widgets?.wipe()
             phase.value = Phase.SignedOut
         }
     }
@@ -294,6 +308,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         runCatching { env.store.wipeLocalData() }
         closeSession()
         if (env.backend.kind != Backend.Kind.DEMO) runCatching { supabase?.signOut() }
+        widgets?.wipe()
         phase.value = Phase.SignedOut
     }
 

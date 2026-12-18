@@ -114,6 +114,14 @@ private fun MainNav(app: AppModel) {
     LaunchedEffect(pendingJoin) {
         pendingJoin?.let { app.pendingJoin.value = null; nav.navigate(Routes.join(it)) }
     }
+    // Widget tap: open that trip on top of the trip list.
+    val pendingTrip by app.pendingTrip.collectAsState()
+    LaunchedEffect(pendingTrip) {
+        pendingTrip?.let { id ->
+            app.pendingTrip.value = null
+            nav.navigate(Routes.trip(id)) { popUpTo(Routes.TRIPS) }
+        }
+    }
     CompositionLocalProvider(LocalNav provides nav) {
         NavHost(nav, startDestination = Routes.TRIPS) {
             composable(Routes.TRIPS) { TripsHomeScreen() }
