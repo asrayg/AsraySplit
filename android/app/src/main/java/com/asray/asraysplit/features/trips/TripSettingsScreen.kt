@@ -65,7 +65,13 @@ import java.util.UUID
 
 /** CSV export of a trip's expenses (iOS `TripExporter`), amounts as exact decimals. */
 object TripExporter {
-    private fun csv(value: String) = if (value.any { it == ',' || it == '"' || it == '\n' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+    /** CSV cell escaping; cells that a spreadsheet would run as a formula get a leading apostrophe. */
+    fun escape(raw: String): String {
+        val numeric = raw.matches(Regex("-?\\d+(\\.\\d+)?"))
+        val value = if (!numeric && raw.isNotEmpty() && raw[0] in "=+-@\t\r") "'$raw" else raw
+        return if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
+    }
+    private fun csv(value: String) = escape(value)
     suspend fun csv(store: TripStore, trip: Trip): String {
         val rows = mutableListOf(listOf("Date", "Description", "Category", "Paid by", "Amount", "Currency", "Amount (${trip.baseCurrency.rawValue})", "Split", "Tags"))
         store.expenses(trip.id).reversed().forEach { (e, _) ->
