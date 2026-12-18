@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
@@ -143,6 +144,7 @@ fun MoneyTab(trip: Trip, onBack: () -> Unit) {
                     DropdownMenuItem({ Text("Receipts") }, { menu = false; nav.navigate(Routes.receipts(trip.id)) }, leadingIcon = { Icon(Icons.Default.ReceiptLong, null) })
                     DropdownMenuItem({ Text("History") }, { menu = false; nav.navigate(Routes.activity(trip.id)) }, leadingIcon = { Icon(Icons.Default.History, null) })
                     DropdownMenuItem({ Text("Insights") }, { menu = false; nav.navigate(Routes.insights(trip.id)) }, leadingIcon = { Icon(Icons.Default.BarChart, null) })
+                    DropdownMenuItem({ Text("Alarms") }, { menu = false; nav.navigate(Routes.alarms(trip.id)) }, leadingIcon = { Icon(Icons.Default.Alarm, null) })
                     HorizontalDivider()
                     DropdownMenuItem({ Text("Trip settings") }, { menu = false; nav.navigate(Routes.tripSettings(trip.id)) }, leadingIcon = { Icon(Icons.Default.Settings, null) })
                 }

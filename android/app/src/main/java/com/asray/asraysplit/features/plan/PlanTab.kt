@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
@@ -123,6 +124,8 @@ fun PlanTab(trip: Trip, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         NavBar("Itinerary", onBack = onBack, backLabel = "Trips") {
+            val nav = com.asray.asraysplit.app.LocalNav.current
+            com.asray.asraysplit.ui.components.BarIcon(Icons.Default.Alarm, "Alarms") { nav.navigate(com.asray.asraysplit.app.Routes.alarms(trip.id)) }
             if (canEdit && itinerary?.days?.isNotEmpty() == true) BarButton("Edit") { editingDays = itinerary?.days }
         }
         val it = itinerary

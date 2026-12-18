@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -142,6 +143,15 @@ fun TripSettingsScreen(tripId: UUID) {
             GroupedSection {
                 if (!trip.isArchived) { ListRow("Invite people", icon = Icons.Default.PersonAdd, titleColor = c.brand, onClick = { nav.navigate(Routes.invite(trip.id)) }) }
                 if (canAdmin) { RowDivider(); ListRow("Edit trip details", icon = Icons.Default.Edit, titleColor = c.brand, onClick = { nav.navigate(Routes.editTrip(trip.id)) }) }
+                // The leader's icon pick (iPhones switch to it; on Android it's shown here).
+                val iconChoice = AppIconChoice.of(trip.appIcon)
+                if (canAdmin || iconChoice != null) {
+                    RowDivider()
+                    ListRow("Everyone’s app icon", value = iconChoice?.title ?: "Off", chevron = canAdmin && !trip.isArchived,
+                        trailing = iconChoice?.let { ch -> { AppIconPreview(ch, 28.dp) } },
+                        onClick = if (canAdmin && !trip.isArchived) ({ nav.navigate(Routes.tripAppIcon(trip.id)) }) else null,
+                        modifier = Modifier.testTag("tripAppIcon"))
+                }
             }
             GroupedSection("People", footer = "Guests can be added without an account and claimed later when they join. Removed members lose access immediately; their past expenses keep their name.") {
                 trip.participants.forEachIndexed { i, person ->

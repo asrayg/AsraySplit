@@ -142,6 +142,8 @@ private fun MainNav(app: AppModel) {
             composable(Routes.TRIP_SETTINGS) { e -> TripSettingsScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.INVITE) { e -> InviteScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.JOIN) { e -> JoinTripScreen(e.arguments?.getString("secret") ?: "") }
+            composable(Routes.ALARMS) { e -> com.asray.asraysplit.features.alarms.TripAlarmsScreen(uuid(e.arguments?.getString("tripId"))!!) }
+            composable(Routes.TRIP_APP_ICON) { e -> com.asray.asraysplit.features.trips.TripAppIconScreen(uuid(e.arguments?.getString("tripId"))!!) }
             composable(Routes.SETTINGS) { SettingsScreen() }
             composable(Routes.SYNC_ISSUES) { SyncIssuesScreen() }
             composable(Routes.SCAN, arguments = listOf(navArgument("tripId") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->

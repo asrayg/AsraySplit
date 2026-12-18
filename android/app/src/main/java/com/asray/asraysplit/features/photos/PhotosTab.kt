@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -119,12 +121,15 @@ fun PhotosTab(trip: Trip, onBack: () -> Unit) {
     var moveMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(0) }
+    var editing by remember { mutableStateOf<List<TripPhoto>?>(null) }
+    var savingAll by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(trip.id) { album.displayName = app.profile.value?.displayName ?: ""; album.refresh(trip.id) }
     val folders = state.folders[trip.id].orEmpty()
     val all = album.photos(trip.id, state)
     val photos = all.filter { folder == null || it.folderId == folder }.let { list -> if (sort == PhotoSort.TAKEN) list.sortedByDescending { it.sortDate } else list.sortedByDescending { it.uploadDate } }
     val pending = state.pendingUpload.count { id -> all.any { it.id == id } }
+    suspend fun saveBest(list: List<TripPhoto>): Int = list.count { p -> album.bestForSaving(p)?.let { saveToGallery(context, it.first, "trip-${p.id.toString().take(8)}") } == true }
     val title = folders.firstOrNull { it.id == folder }?.name ?: "Photos"
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
@@ -170,7 +175,29 @@ fun PhotosTab(trip: Trip, onBack: () -> Unit) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (photos.size == 1) "1 photo" else "${photos.size} photos", style = IosType.subheadline.copy(fontWeight = FontWeight.Bold), color = c.label)
             if (importing > 0) Text("Adding $importing…", style = IosType.subheadline, color = c.secondaryLabel)
-            if (pending > 0) Text("Uploading $pending…", style = IosType.subheadline, color = c.secondaryLabel)
+            if (pending > 0) {
+                Text(if (state.onWiFi) "Uploading $pending…" else "$pending waiting for Wi-Fi", style = IosType.subheadline, color = c.secondaryLabel)
+                if (!state.onWiFi && !state.syncing) Text("Sync now", style = IosType.subheadline, color = c.brand,
+                    modifier = Modifier.clickable { scope.launch { album.sync(allowCellular = true) } }.testTag("photosSyncNow"))
+            }
+        }
+        // Trip photos are removed 14 days after the trip ends; the week before, say when and offer to save them.
+        val expires = trip.photosExpireAt
+        if (expires != null && expires.isAfter(java.time.Instant.now()) && all.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, null, tint = c.warning, modifier = Modifier.size(18.dp))
+                    Text("  These photos will be removed on ${expires.atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMMM d"))}. Save the ones you want to keep.",
+                        style = IosType.subheadline, color = c.label)
+                }
+                com.asray.asraysplit.ui.components.SecondaryButton(if (savingAll) "Saving…" else "Save all ${all.size} to my phone", Modifier.fillMaxWidth().testTag("saveAllBeforeExpiry"),
+                    enabled = !savingAll, icon = Icons.Default.Download) {
+                    scope.launch { savingAll = true; val ok = saveBest(all); savingAll = false; app.show(Toast(if (ok == 1) "Saved 1 photo" else "Saved $ok photos")) }
+                }
+            }
+        } else if (trip.photosPurgedAt != null && all.isEmpty()) {
+            Text("Photos from this trip were removed 14 days after it ended.", style = IosType.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         Box(Modifier.weight(1f)) {
             if (photos.isEmpty()) EmptyState("No photos yet", Icons.Default.PhotoLibrary)
@@ -197,9 +224,10 @@ fun PhotosTab(trip: Trip, onBack: () -> Unit) {
                         if (folder != null) DropdownMenuItem({ Text("Take out of this folder", color = c.negative) }, { moveMenu = false; scope.launch { runCatching { album.move(trip.id, selection.toList(), null) }.onFailure { app.report(it) }; selecting = false; selection = emptySet() } })
                     }
                 }
+                BarButton("Edit", enabled = selection.isNotEmpty()) { editing = photos.filter { it.id in selection } }
                 BarButton(if (selection.isEmpty()) "Save" else "Save ${selection.size}", enabled = selection.isNotEmpty()) {
                     scope.launch {
-                        val ok = photos.filter { it.id in selection }.count { p -> album.data(p)?.let { saveToGallery(context, it, "trip-${p.id.toString().take(8)}") } == true }
+                        val ok = saveBest(photos.filter { it.id in selection })
                         app.show(Toast(if (ok == 1) "Saved 1 photo" else "Saved $ok photos"))
                         selecting = false; selection = emptySet()
                     }
@@ -208,7 +236,8 @@ fun PhotosTab(trip: Trip, onBack: () -> Unit) {
         }
     }
 
-    viewing?.let { start -> PhotoViewer(photos, start, album) { viewing = null } }
+    viewing?.let { start -> PhotoViewer(photos, start, album, onEdit = { editing = listOf(it) }) { viewing = null } }
+    editing?.let { list -> com.asray.asraysplit.features.photos.editor.PhotoEditorScreen(list, album) { editing = null; selecting = false; selection = emptySet() } }
     if (namingNew || naming != null) {
         var text by remember(naming, namingNew) { mutableStateOf(naming?.name ?: "") }
         AlertDialog({ namingNew = false; naming = null }, title = { Text(if (naming != null) "Rename folder" else "New folder") },
@@ -245,7 +274,7 @@ fun Thumb(photo: TripPhoto, album: PhotoAlbum, modifier: Modifier = Modifier, si
 }
 
 @Composable
-private fun PhotoViewer(photos: List<TripPhoto>, start: TripPhoto, album: PhotoAlbum, close: () -> Unit) {
+private fun PhotoViewer(photos: List<TripPhoto>, start: TripPhoto, album: PhotoAlbum, onEdit: (TripPhoto) -> Unit, close: () -> Unit) {
     val app = LocalAppModel.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -257,9 +286,10 @@ private fun PhotoViewer(photos: List<TripPhoto>, start: TripPhoto, album: PhotoA
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Default.Cancel, "Close", tint = Color.White, modifier = Modifier.size(30.dp).clickable(onClick = close))
                 Box(Modifier.weight(1f))
+                Text("Edit", color = Color.White, style = IosType.headline, modifier = Modifier.clickable { photo?.let(onEdit) }.padding(horizontal = 6.dp).testTag("photoEdit"))
                 Icon(Icons.Default.Download, "Save", tint = Color.White, modifier = Modifier.size(28.dp).clickable {
                     photo ?: return@clickable
-                    scope.launch { val ok = album.data(photo)?.let { saveToGallery(context, it, "trip-${photo.id.toString().take(8)}") } == true; app.show(Toast(if (ok) "Saved to Photos" else "Couldn’t save", if (ok) Toast.Style.SUCCESS else Toast.Style.WARNING)) }
+                    scope.launch { val ok = album.bestForSaving(photo)?.first?.let { saveToGallery(context, it, "trip-${photo.id.toString().take(8)}") } == true; app.show(Toast(if (ok) "Saved to Photos" else "Couldn’t save", if (ok) Toast.Style.SUCCESS else Toast.Style.WARNING)) }
                 })
                 Icon(Icons.Default.Share, "Share", tint = Color.White, modifier = Modifier.size(28.dp).clickable {
                     photo ?: return@clickable

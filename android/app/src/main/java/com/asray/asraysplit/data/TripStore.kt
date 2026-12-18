@@ -192,6 +192,7 @@ class TripStore(
 
     suspend fun updateTrip(draft: TripDraft, expectedRevision: Int) = apply(backend.trips.updateTrip(draft, expectedRevision))
     suspend fun setTripIcon(tripId: TripID, jpeg: ByteArray?): Trip = backend.trips.setTripIcon(tripId, jpeg).also { apply(it) }
+    suspend fun setTripAppIcon(tripId: TripID, icon: String?): Trip = backend.trips.setTripAppIcon(tripId, icon).also { apply(it) }
     suspend fun setArchived(trip: Trip, archived: Boolean) = apply(backend.trips.setArchived(trip.id, archived))
     suspend fun deleteTrip(trip: Trip) { backend.trips.deleteTrip(trip.id); local.removeTrip(trip.id); reload() }
     suspend fun leaveTrip(trip: Trip, acknowledgeUnsettled: Boolean) { backend.trips.leaveTrip(trip.id, acknowledgeUnsettled); local.removeTrip(trip.id); reload() }
