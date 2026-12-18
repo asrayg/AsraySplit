@@ -273,7 +273,7 @@ fun ExpenseRow(expense: Expense, trip: Trip, syncState: SyncState, me: Participa
                 SyncStateBadge(syncState)
             }
             val payers = expense.payments.joinToString(", ") { trip.nameOf(it.participantId) }
-            Text("$payers paid · ${Dates.abbreviated(expense.spentAt)}", style = IosType.caption, color = c.secondaryLabel, maxLines = 1)
+            Text("$payers paid · ${Dates.shortDay(expense.spentAt)}", style = IosType.caption, color = c.secondaryLabel, maxLines = 1)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(expense.original.formatted(), style = IosType.subheadline.copy(fontWeight = FontWeight.Bold), color = c.label)

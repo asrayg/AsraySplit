@@ -119,7 +119,7 @@ fun BalancesScreen(tripId: UUID) {
                 ListRow("Includes changes not yet confirmed by the server.", icon = Icons.Default.CloudUpload, iconTint = c.secondaryLabel, titleColor = c.secondaryLabel)
             }
             if (me != null) YouSection(trip, me, direct, currency) { debt -> nav.navigate(Routes.settle(trip.id, debt.from, debt.to, debt.amountMinor)) }
-            GroupedSection("Suggested payments") {
+            GroupedSection("Suggested payments", footer = if (snapshot.suggestions.isEmpty()) null else "The fewest payments that settle everyone. Tap one to record it.") {
                 if (snapshot.suggestions.isEmpty()) {
                     ListRow("Everyone is settled up", icon = Icons.Default.Verified, iconTint = c.positive, titleColor = c.positive)
                 }
@@ -127,7 +127,7 @@ fun BalancesScreen(tripId: UUID) {
                     if (i > 0) RowDivider()
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        ListRow(trip.transferSentence(transfer.from, transfer.to, me), subtitle = "Tap to record",
+                        ListRow(trip.transferSentence(transfer.from, transfer.to, me),
                             onClick = { nav.navigate(Routes.settle(trip.id, transfer.from, transfer.to, transfer.amountMinor)) },
                             trailing = {
                                 Text(Money(transfer.amountMinor, currency).formatted(), style = IosType.body.copy(fontWeight = FontWeight.Bold), color = c.label)
@@ -180,7 +180,7 @@ private fun YouSection(trip: Trip, me: UUID, direct: List<SuggestedTransfer>, cu
     val owedToMe = direct.filter { it.to == me }.sortedByDescending { it.amountMinor }
     val iOwe = direct.filter { it.from == me }.sortedByDescending { it.amountMinor }
     val total = owedToMe.sumOf { it.amountMinor } - iOwe.sumOf { it.amountMinor }
-    GroupedSection("You", footer = "Exactly who paid for what — not simplified. “Suggested payments” below uses fewer transfers.", trailingHeader = if (total != 0L) {
+    GroupedSection("You", footer = "Tap someone to settle up.", trailingHeader = if (total != 0L) {
         { Text(if (total > 0) "Owed ${Money(total, currency).formatted()}" else "You owe ${Money(-total, currency).formatted()}", style = IosType.footnote, color = c.secondaryLabel) }
     } else null) {
         if (owedToMe.isEmpty() && iOwe.isEmpty()) ListRow("You’re all settled up", icon = Icons.Default.Verified, iconTint = c.positive, titleColor = c.positive)

@@ -168,16 +168,15 @@ fun ExpenseEditorScreen(tripId: UUID, expenseId: UUID?, duplicateOf: UUID? = nul
                     update { spentAt = d.atTime(spentAt.atZone(ZoneId.systemDefault()).toLocalTime()).atZone(ZoneId.systemDefault()).toInstant() }
                 }
             }
-            GroupedSection("Paid by") {
+            GroupedSection {
                 PickerRow("Paid by", m.payerId, trip.activeParticipants.map { it.id }, { id -> id?.let { trip.nameOf(it) } ?: "Choose" }) { v -> update { payerId = v } }
                 RowDivider()
                 PickerRow("Method", m.paymentMethod, PaymentMethod.entries.toList(), { it.title }) { v -> update { paymentMethod = v } }
             }
             SplitSection(m, onChange = { tick++ })
-            GroupedSection("Category") {
+            GroupedSection("Details") {
                 PickerRow("Category", m.category, ExpenseCategory.entries.toList(), { it.title }) { v -> update { category = v } }
-            }
-            GroupedSection("Tags & notes") {
+                RowDivider()
                 if (m.tags.isNotEmpty()) {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         m.tags.forEach { tag ->
@@ -239,7 +238,7 @@ private fun RateRow(m: ExpenseEditorModel, onChange: () -> Unit, reload: () -> U
 @Composable
 private fun SplitSection(m: ExpenseEditorModel, onChange: () -> Unit) {
     val c = Theme.colors
-    GroupedSection("Split") {
+    GroupedSection {
         val methods = if (m.splitMethod == SplitMethod.ITEMIZED) SplitMethod.manual + SplitMethod.ITEMIZED else SplitMethod.manual
         PickerRow("Split", m.splitMethod, methods, { it.title }) { m.setSplitMethod(it); onChange() }
         if (m.splitMethod == SplitMethod.ITEMIZED) m.itemized?.let { src ->

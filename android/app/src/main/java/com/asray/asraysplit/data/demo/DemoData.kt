@@ -88,5 +88,49 @@ object DemoData {
                 ItineraryItem(time = "1:00 PM", title = "Castelo de São Jorge", place = "Castelo", latitude = 38.7139, longitude = -9.1335),
             )),
         ), null), 0, user)
+        // Plain JVM unit tests have no android.graphics; the album is a nice-to-have there.
+        runCatching { seedPhotos(server, trip.id, user, now) }
+    }
+
+    /** Nine drawn "trip photos" (sky, sun, sea and hills in sunset colours), the last two filed in a Sintra folder. */
+    private suspend fun seedPhotos(server: InMemoryServer, tripId: UUID, user: UserID, now: Instant) {
+        val palettes = listOf(
+            intArrayOf(0xFFFA9E61.toInt(), 0xFFFDDB9E.toInt(), 0xFF216B9E.toInt(), 0xFF8C5445.toInt()),
+            intArrayOf(0xFF66B3F2.toInt(), 0xFFD9F0FF.toInt(), 0xFF0D78B3.toInt(), 0xFFDB8C5C.toInt()),
+            intArrayOf(0xFF8C59B8.toInt(), 0xFFFA947A.toInt(), 0xFF333D73.toInt(), 0xFF2E2947.toInt()),
+            intArrayOf(0xFFFACC73.toInt(), 0xFFFFF2CC.toInt(), 0xFF33999E.toInt(), 0xFF5C8C4D.toInt()),
+        )
+        val folder = server.saveFolder(tripId, UUID.randomUUID(), "Sintra", user)
+        val sintra = mutableListOf<UUID>()
+        for (index in 0 until 9) {
+            val (sky, glow, sea, land) = palettes[index % palettes.size].toList()
+            val w = 900; val h = if (index % 3 == 1) 1200 else 900
+            val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h * 0.62f, sky, glow, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint); paint.shader = null
+            val horizon = h * (0.55f + (index % 3) * 0.04f)
+            val sun = (70 + (index * 23) % 60).toFloat()
+            paint.color = 0xD9FFFFFF.toInt()
+            canvas.drawOval(w * (0.2f + (index % 4) * 0.17f), horizon - sun * 1.6f, w * (0.2f + (index % 4) * 0.17f) + sun, horizon - sun * 0.6f, paint)
+            paint.color = sea; canvas.drawRect(0f, horizon, w.toFloat(), h.toFloat(), paint)
+            paint.color = land
+            val hill = android.graphics.Path().apply {
+                moveTo(0f, h.toFloat()); lineTo(0f, horizon - 40 - (index % 2) * 60)
+                quadTo(w * 0.25f, horizon - 140, w * 0.55f, h * 0.82f); close()
+            }
+            canvas.drawPath(hill, paint)
+            paint.color = 0x40FFFFFF
+            for (row in 0 until 4) canvas.drawRect(w * 0.6f, horizon + 30 + row * 38, w * 0.6f + w * 0.3f - row * 40, horizon + 34 + row * 38, paint)
+            val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out); bmp.recycle()
+            val data = out.toByteArray()
+            val uploader = if (index % 2 == 0) MAYA_USER_ID else user
+            val photo = com.asray.asraysplit.core.model.TripPhoto(id = UUID.randomUUID(), tripId = tripId, uploaderId = uploader,
+                uploaderName = if (index % 2 == 0) "Maya" else "You", width = w, height = h, byteSize = data.size,
+                takenAt = now.minus(Duration.ofHours(7L * index)))
+            runCatching { server.uploadPhoto(photo, data, false, uploader) }.onSuccess { if (index >= 7) sintra += photo.id }
+        }
+        if (sintra.isNotEmpty()) server.movePhotos(tripId, sintra, folder.id, user)
     }
 }

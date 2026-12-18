@@ -103,6 +103,11 @@ object Dates {
     private val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
     fun shortDay(date: LocalDate): String = date.format(shortDay)
     fun range(start: LocalDate?, end: LocalDate?): String? = if (start != null && end != null) "${shortDay(start)} – ${shortDay(end)}" else null
+    /** "Dec 17", with the year only when it isn't this year (matches iOS expense rows). */
+    fun shortDay(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+        val date = instant.atZone(zone).toLocalDate()
+        return if (date.year == LocalDate.now(zone).year) date.format(java.time.format.DateTimeFormatter.ofPattern("MMM d")) else date.format(abbreviated)
+    }
     fun abbreviated(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String = instant.atZone(zone).toLocalDate().format(abbreviated)
     fun abbreviated(date: LocalDate): String = date.format(abbreviated)
     fun dateTime(instant: Instant): String = instant.atZone(ZoneId.systemDefault()).let { "${it.toLocalDate().format(abbreviated)} at ${it.toLocalTime().format(time)}" }
