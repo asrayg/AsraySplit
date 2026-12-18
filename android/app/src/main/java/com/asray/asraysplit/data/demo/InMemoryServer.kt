@@ -72,6 +72,7 @@ class InMemoryServer(private val clock: () -> Instant = { Instant.now() }) {
     private val receipts = mutableMapOf<UUID, Receipt>()
     private val receiptData = mutableMapOf<String, ByteArray>()
     private val preferences = mutableMapOf<UserID, NotificationPreferences>()
+    private val alarms = mutableMapOf<UUID, com.asray.asraysplit.core.model.TripAlarm>()
     private var nextActivityId = 1L
     private val random = SecureRandom()
 
@@ -81,11 +82,69 @@ class InMemoryServer(private val clock: () -> Instant = { Instant.now() }) {
 
     private data class Invite(val invite: TripInvite, val participantId: ParticipantID?, var uses: Int = 0, var revoked: Boolean = false, val createdBy: UserID)
 
+    private val _mutations = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    /** Emits after anything is written, so demo mode can persist the server between launches. */
+    val mutations: SharedFlow<Unit> = _mutations
+
     private suspend fun <T> locked(trip: TripID? = null, block: () -> T): T {
         val result = mutex.withLock(action = block)
-        trip?.let { _changes.tryEmit(it) }
+        trip?.let { _changes.tryEmit(it); _mutations.tryEmit(Unit) }
         return result
     }
+
+    // region persistence (demo mode survives restarts, like iOS)
+    @kotlinx.serialization.Serializable
+    data class Snapshot(
+        val profiles: List<Profile> = emptyList(),
+        val trips: List<Trip> = emptyList(),
+        val expenses: List<Expense> = emptyList(),
+        val expenseKeys: Map<String, List<String>> = emptyMap(),
+        val settlements: List<Settlement> = emptyList(),
+        val settlementKeys: Map<String, String> = emptyMap(),
+        val activity: List<ActivityEvent> = emptyList(),
+        val messages: List<ChatMessage> = emptyList(),
+        val photos: List<TripPhoto> = emptyList(),
+        val photoData: Map<String, String> = emptyMap(),
+        val folders: List<PhotoFolder> = emptyList(),
+        val itineraries: List<TripItinerary> = emptyList(),
+        val receipts: List<Receipt> = emptyList(),
+        val receiptData: Map<String, String> = emptyMap(),
+        val preferences: Map<String, NotificationPreferences> = emptyMap(),
+        val alarms: List<com.asray.asraysplit.core.model.TripAlarm> = emptyList(),
+        val nextActivityId: Long = 1,
+    )
+
+    suspend fun snapshot(): Snapshot = mutex.withLock {
+        val b64 = java.util.Base64.getEncoder()
+        Snapshot(profiles.values.toList(), trips.values.toList(), expenses.values.toList(),
+            expenseKeys.mapKeys { it.key.toString() }.mapValues { listOf(it.value.first.toString(), it.value.second) },
+            settlements.values.toList(), settlementKeys.entries.associate { it.key.toString() to it.value.toString() },
+            activity.toList(), messages.values.toList(), photos.values.toList(), photoData.mapValues { b64.encodeToString(it.value) },
+            folders.values.toList(), itineraries.values.toList(), receipts.values.toList(), receiptData.mapValues { b64.encodeToString(it.value) },
+            preferences.mapKeys { it.key.toString() }, alarms.values.toList(), nextActivityId)
+    }
+
+    suspend fun restore(s: Snapshot) = mutex.withLock {
+        val b64 = java.util.Base64.getDecoder()
+        profiles.clear(); s.profiles.forEach { profiles[it.id] = it }
+        trips.clear(); s.trips.forEach { trips[it.id] = it }
+        expenses.clear(); s.expenses.forEach { expenses[it.id] = it }
+        expenseKeys.clear(); s.expenseKeys.forEach { (k, v) -> expenseKeys[UUID.fromString(k)] = UUID.fromString(v[0]) to v[1] }
+        settlements.clear(); s.settlements.forEach { settlements[it.id] = it }
+        settlementKeys.clear(); s.settlementKeys.forEach { (k, v) -> settlementKeys[UUID.fromString(k)] = UUID.fromString(v) }
+        activity.clear(); activity += s.activity
+        messages.clear(); s.messages.forEach { messages[it.id] = it }
+        photos.clear(); s.photos.forEach { photos[it.id] = it }
+        photoData.clear(); s.photoData.forEach { (k, v) -> photoData[k] = b64.decode(v) }
+        folders.clear(); s.folders.forEach { folders[it.id] = it }
+        itineraries.clear(); s.itineraries.forEach { itineraries[it.tripId] = it }
+        receipts.clear(); s.receipts.forEach { receipts[it.id] = it }
+        receiptData.clear(); s.receiptData.forEach { (k, v) -> receiptData[k] = b64.decode(v) }
+        preferences.clear(); s.preferences.forEach { (k, v) -> preferences[UUID.fromString(k)] = v }
+        alarms.clear(); s.alarms.forEach { alarms[it.id] = it }
+        nextActivityId = s.nextActivityId
+    }
+    // endregion
 
     // region helpers
     private fun log(trip: TripID, kind: String, actor: UserID?, entity: UUID?, data: Map<String, Any?> = emptyMap()) {
@@ -127,7 +186,8 @@ class InMemoryServer(private val clock: () -> Instant = { Instant.now() }) {
 
     suspend fun profile(user: UserID) = locked { profiles[user] ?: Profile(user, "", null, CurrencyCode.USD, null).also { profiles[user] = it } }
 
-    suspend fun updateProfile(user: UserID, displayName: String, emoji: String?, currency: CurrencyCode): Profile = locked {
+    suspend fun updateProfile(user: UserID, displayName: String, emoji: String?, currency: CurrencyCode): Profile = locked(null) {
+        _mutations.tryEmit(Unit)
         val name = displayName.trim()
         if (name.isEmpty() || name.length > 60) throw AppError.Validation("invalid_display_name", "Use 1–60 characters.")
         val updated = (profiles[user] ?: Profile(user, name)).copy(displayName = name, avatarEmoji = emoji, defaultCurrency = currency, onboardedAt = profiles[user]?.onboardedAt ?: clock())
@@ -140,7 +200,7 @@ class InMemoryServer(private val clock: () -> Instant = { Instant.now() }) {
     }
 
     suspend fun preferences(user: UserID) = locked { preferences[user] ?: NotificationPreferences() }
-    suspend fun savePreferences(user: UserID, prefs: NotificationPreferences) = locked { preferences[user] = prefs }
+    suspend fun savePreferences(user: UserID, prefs: NotificationPreferences) = locked { preferences[user] = prefs; _mutations.tryEmit(Unit); Unit }
     // endregion
 
     // region trips
@@ -576,6 +636,66 @@ class InMemoryServer(private val clock: () -> Instant = { Instant.now() }) {
         if (save.days.any { d -> d.items.any { it.title.isBlank() } }) throw AppError.Validation("invalid_itinerary", null)
         TripItinerary(save.tripId, save.days, save.source?.kind ?: current.sourceKind, save.source?.ref ?: current.sourceRef,
             save.source?.text ?: current.sourceText, current.revision + 1, clock()).also { itineraries[save.tripId] = it }
+    }
+    // endregion
+
+    // region alarms (mirrors list/save/delete_trip_alarm and set_trip_alarm_ack)
+    private fun canSee(a: com.asray.asraysplit.core.model.TripAlarm, user: UserID, trip: Trip): Boolean =
+        a.createdBy == user || (a.kind == com.asray.asraysplit.core.model.TripAlarm.Kind.GROUP &&
+            (a.targetAll || user in a.targetUserIds || trip.canManage(TripRole.ADMIN)))
+
+    suspend fun alarms(tripId: TripID, user: UserID) = locked {
+        val trip = tripFor(tripId, user)
+        alarms.values.filter { it.tripId == tripId && canSee(it, user, trip) }.sortedWith(compareBy({ it.alarmDate ?: "9999" }, { it.alarmTime }))
+    }
+
+    suspend fun saveAlarm(draft: com.asray.asraysplit.core.model.AlarmDraft, expectedRevision: Int, user: UserID) = locked(draft.tripId) {
+        val trip = writable(draft.tripId, user)
+        draft.problem?.let { throw AppError.Validation("invalid_alarm", it) }
+        val group = draft.kind == com.asray.asraysplit.core.model.TripAlarm.Kind.GROUP
+        if (group && !trip.canManage(TripRole.ADMIN)) throw AppError.NotAuthorized("admin_required")
+        val existing = alarms[draft.id]
+        if (expectedRevision == 0 && existing != null) return@locked existing
+        if (expectedRevision != 0) {
+            existing ?: throw AppError.NotFound
+            if (existing.revision != expectedRevision) throw AppError.Conflict("revision_conflict", existing.revision)
+        }
+        com.asray.asraysplit.core.model.TripAlarm(draft.id, draft.tripId, existing?.createdBy ?: user, draft.kind, draft.label.trim(), draft.note.trim().ifEmpty { null },
+            draft.alarmDate, draft.alarmTime, draft.repeatDays.sorted(), draft.timezone, draft.sound, group && draft.targetAll,
+            if (!group) listOf(existing?.createdBy ?: user) else if (draft.targetAll) emptyList() else draft.targetUserIds,
+            draft.enabled, (existing?.revision ?: 0) + 1, existing?.createdAt ?: clock(), clock(), existing?.acks ?: emptyList())
+            .also { alarms[it.id] = it }
+    }
+
+    suspend fun deleteAlarm(id: UUID, user: UserID) {
+        val tripId = mutex.withLock { alarms[id]?.tripId } ?: return
+        locked(tripId) {
+            val alarm = alarms[id] ?: return@locked
+            val trip = tripFor(tripId, user)
+            if (alarm.kind == com.asray.asraysplit.core.model.TripAlarm.Kind.PERSONAL) { if (alarm.createdBy != user) throw AppError.NotFound }
+            else if (!trip.canManage(TripRole.ADMIN)) throw AppError.NotAuthorized("admin_required")
+            alarms.remove(id)
+        }
+    }
+
+    suspend fun setAlarmAck(id: UUID, muted: Boolean?, acknowledged: Boolean?, occurrence: Instant?, user: UserID): com.asray.asraysplit.core.model.TripAlarm {
+        val tripId = mutex.withLock { alarms[id]?.tripId } ?: throw AppError.NotFound
+        return locked(tripId) {
+            val alarm = alarms[id] ?: throw AppError.NotFound
+            tripFor(tripId, user)
+            if (!com.asray.asraysplit.core.model.AlarmRules.targets(alarm, user)) throw AppError.NotAuthorized("not_alarm_target")
+            val old = alarm.ack(user) ?: com.asray.asraysplit.core.model.TripAlarmAck(user)
+            val ack = old.copy(muted = muted ?: old.muted,
+                acknowledgedAt = when (acknowledged) { null -> old.acknowledgedAt; true -> clock(); false -> null },
+                acknowledgedOccurrence = when (acknowledged) { null -> old.acknowledgedOccurrence; true -> occurrence; false -> null })
+            alarm.copy(acks = alarm.acks.filter { it.userId != user } + ack).also { alarms[id] = it }
+        }
+    }
+
+    suspend fun setTripAppIcon(id: TripID, icon: String?, user: UserID): Trip = locked(id) {
+        val trip = writable(id, user, TripRole.ADMIN)
+        if (icon != null && !icon.matches(Regex("^[A-Za-z0-9]{1,40}$"))) throw AppError.Validation("invalid_app_icon", null)
+        save(trip.copy(appIcon = icon)).copy(myRole = trip.myRole)
     }
     // endregion
 

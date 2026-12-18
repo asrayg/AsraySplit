@@ -81,6 +81,8 @@ interface TripService {
     suspend fun leaveTrip(tripId: TripID, acknowledgeUnsettled: Boolean)
     suspend fun setTripIcon(tripId: TripID, jpeg: ByteArray?): Trip
     suspend fun downloadTripIcon(path: String): ByteArray
+    /** Owner/admin only: the app icon members' phones follow (null clears it). */
+    suspend fun setTripAppIcon(tripId: TripID, icon: String?): Trip
 }
 
 data class ExpensePage(val expenses: List<Expense>, val hasMore: Boolean)
@@ -165,6 +167,18 @@ interface LocationService {
     fun locationChanges(tripId: TripID): Flow<Unit>
 }
 
+interface AlarmService {
+    /** The trip's alarms the caller can see: their personal ones and group alarms for them (leaders see every group alarm). */
+    suspend fun listAlarms(tripId: TripID): List<com.asray.asraysplit.core.model.TripAlarm>
+    /** Creates (`expectedRevision` 0, idempotent on `draft.id`) or updates an alarm. */
+    suspend fun saveAlarm(draft: com.asray.asraysplit.core.model.AlarmDraft, expectedRevision: Int): com.asray.asraysplit.core.model.TripAlarm
+    /** Idempotent: deleting an alarm that's already gone succeeds. */
+    suspend fun deleteAlarm(id: UUID)
+    /** The caller's own state for an alarm. Null leaves a field unchanged. */
+    suspend fun setAlarmAck(id: UUID, muted: Boolean?, acknowledged: Boolean?, occurrence: java.time.Instant?): com.asray.asraysplit.core.model.TripAlarm
+    fun alarmChanges(tripId: TripID): Flow<Unit>
+}
+
 /** Everything the app talks to, bundled so demo mode and Supabase are interchangeable (iOS `Backend`). */
 class Backend(
     val kind: Kind,
@@ -179,6 +193,7 @@ class Backend(
     val photos: PhotoService,
     val locations: LocationService,
     val itinerary: ItineraryService,
+    val alarms: AlarmService,
 ) {
     enum class Kind { SUPABASE, DEMO }
 }

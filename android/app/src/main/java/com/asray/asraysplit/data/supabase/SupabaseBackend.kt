@@ -99,6 +99,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import com.asray.asraysplit.core.model.TripAlarm
+import com.asray.asraysplit.core.model.AlarmDraft
+import com.asray.asraysplit.data.AlarmService
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
@@ -118,7 +121,7 @@ import kotlin.time.Duration.Companion.seconds
  * Supabase implementation of every service. RPC names, parameters and JSON shapes match the iOS
  * `SupabaseBackend.swift` exactly. Only the public (publishable) key is used; RLS protects the data.
  */
-class SupabaseBackend private constructor(val client: SupabaseClient) :
+class SupabaseBackend private constructor(val client: SupabaseClient) : AlarmService,
     AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService,
     ChatService, PhotoService, LocationService, ItineraryService {
 
@@ -196,7 +199,7 @@ class SupabaseBackend private constructor(val client: SupabaseClient) :
         }
     }
 
-    fun asBackend() = Backend(Backend.Kind.SUPABASE, this, this, this, this, this, this, this, this, this, this, this)
+    fun asBackend() = Backend(Backend.Kind.SUPABASE, this, this, this, this, this, this, this, this, this, this, this, this)
 
     private suspend fun <T> call(block: suspend () -> T): T = try { block() } catch (t: Throwable) { throw map(t) }
 
@@ -311,6 +314,19 @@ class SupabaseBackend private constructor(val client: SupabaseClient) :
     override suspend fun transferOwnership(tripId: TripID, to: UserID) = rpc("transfer_ownership", tripSerializer, mapOf("p_trip_id" to id(tripId), "p_new_owner_id" to id(to)))
     override suspend fun leaveTrip(tripId: TripID, acknowledgeUnsettled: Boolean) =
         rpcVoid("leave_trip", mapOf("p_trip_id" to id(tripId), "p_acknowledge_unsettled" to JsonPrimitive(acknowledgeUnsettled)))
+
+    override suspend fun setTripAppIcon(tripId: TripID, icon: String?) =
+        rpc("set_trip_app_icon", tripSerializer, mapOf("p_trip_id" to id(tripId), "p_icon" to (icon?.let { str(it) } ?: JsonNull)))
+
+    // region Alarms (same RPCs as iOS)
+    override suspend fun listAlarms(tripId: TripID) = rpc("list_trip_alarms", ListSerializer(TripAlarm.serializer()), mapOf("p_trip_id" to id(tripId)))
+    override suspend fun saveAlarm(draft: AlarmDraft, expectedRevision: Int) = rpc("save_trip_alarm", TripAlarm.serializer(), mapOf(
+        "p_trip_id" to id(draft.tripId), "p_alarm" to draft.payload, "p_expected_revision" to JsonPrimitive(expectedRevision)))
+    override suspend fun deleteAlarm(id: UUID) { val alarmId = id; rpcVoid("delete_trip_alarm", mapOf("p_alarm_id" to Companion.id(alarmId))) }
+    override suspend fun setAlarmAck(id: UUID, muted: Boolean?, acknowledged: Boolean?, occurrence: Instant?) = rpc("set_trip_alarm_ack", TripAlarm.serializer(), mapOf(
+        "p_alarm_id" to Companion.id(id), "p_muted" to (muted?.let { JsonPrimitive(it) } ?: JsonNull),
+        "p_acknowledged" to (acknowledged?.let { JsonPrimitive(it) } ?: JsonNull), "p_occurrence" to ts(occurrence)))
+    // endregion
 
     override suspend fun setTripIcon(tripId: TripID, jpeg: ByteArray?): Trip {
         var path: JsonElement = JsonNull
@@ -464,6 +480,11 @@ class SupabaseBackend private constructor(val client: SupabaseClient) :
             job.cancel()
             kotlinx.coroutines.GlobalScope.launch { runCatching { client.realtime.removeChannel(channel) } }
         }
+    }
+
+    override fun alarmChanges(tripId: TripID): Flow<Unit> {
+        val key = tripId.sortKey
+        return tableChanges("alarms:$key", listOf("trip_alarms" to "trip_id=eq.$key", "trip_alarm_acks" to "trip_id=eq.$key"))
     }
 
     override fun changes(tripId: TripID): Flow<Unit> {

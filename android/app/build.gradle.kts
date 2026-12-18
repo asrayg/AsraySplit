@@ -16,6 +16,12 @@ val secrets = Properties().apply {
 }
 fun secret(name: String, default: String = ""): String = (secrets.getProperty(name) ?: System.getenv(name) ?: default).trim()
 
+// Play upload key: read from outside the repo so it never gets committed. Missing file → release builds are unsigned.
+val uploadKey = Properties().apply {
+    val file = File(System.getProperty("user.home"), ".keys/asraysplit-upload.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.asray.asraysplit"
     compileSdk {
@@ -25,7 +31,7 @@ android {
     defaultConfig {
         applicationId = "com.asray.asraysplit"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -38,9 +44,22 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID", "947714277245-u5er8hv4si13kvqn1a9vnc2hguic9cda.apps.googleusercontent.com")}\"")
     }
 
+    signingConfigs {
+        if (uploadKey.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = File(uploadKey.getProperty("storeFile"))
+                storePassword = uploadKey.getProperty("storePassword")
+                keyAlias = uploadKey.getProperty("keyAlias")
+                keyPassword = uploadKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

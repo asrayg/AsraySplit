@@ -80,6 +80,11 @@ data class Trip(
     @SerialName("my_role") val myRole: TripRole? = null,
     val participants: List<Participant> = emptyList(),
     val members: List<TripMember> = emptyList(),
+    /** Home-screen icon the leader picked (an iOS `AppIconChoice` raw value); Android shows it in-app. */
+    @SerialName("app_icon") val appIcon: String? = null,
+    /** Set a week before trip photos are removed (14 days after the trip ends); null until then. */
+    @SerialName("photos_expire_at") val photosExpireAt: Timestamp? = null,
+    @SerialName("photos_purged_at") val photosPurgedAt: Timestamp? = null,
 ) {
     val isArchived get() = archivedAt != null
     val activeParticipants get() = participants.filter { it.archivedAt == null }

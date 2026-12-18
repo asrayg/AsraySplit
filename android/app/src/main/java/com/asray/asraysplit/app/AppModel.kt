@@ -22,6 +22,10 @@ import com.asray.asraysplit.data.supabase.SupabaseBackend
 import com.asray.asraysplit.data.sync.AlwaysOnline
 import com.asray.asraysplit.data.sync.NetworkStatus
 import com.asray.asraysplit.data.sync.SyncEngine
+import com.asray.asraysplit.features.alarms.AlarmCenter
+import com.asray.asraysplit.features.alarms.AlarmScheduling
+import com.asray.asraysplit.features.alarms.AndroidAlarmScheduler
+import com.asray.asraysplit.features.alarms.NoAlarmScheduling
 import com.asray.asraysplit.ui.components.Toast
 import com.asray.asraysplit.ui.theme.Appearance
 import kotlinx.coroutines.CoroutineScope
@@ -54,21 +58,46 @@ class AndroidNetworkStatus(context: Context) : NetworkStatus {
     override val isOnline: Boolean
         get() = manager?.activeNetwork?.let { manager.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true
 
+    /** Wi-Fi/Ethernet: online and not metered (photo uploads wait for this, like iOS). */
+    val isUnmetered: Boolean
+        get() = isOnline && manager?.isActiveNetworkMetered == false
+
     override fun onlineChanges(): Flow<Boolean> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(true) }
             override fun onLost(network: Network) { trySend(isOnline) }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { trySend(isOnline) }
         }
         trySend(isOnline)
         manager?.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), callback)
         awaitClose { manager?.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
+
+    fun unmeteredChanges(): Flow<Boolean> = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { trySend(isUnmetered) }
+            override fun onLost(network: Network) { trySend(isUnmetered) }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { trySend(isUnmetered) }
+        }
+        trySend(isUnmetered)
+        manager?.registerDefaultNetworkCallback(callback)
+        awaitClose { manager?.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
 }
 
 /** Everything a signed-in (or demo) session needs. Recreated on sign-in/out so accounts never share caches. */
-class AppEnvironment(val backend: Backend, val store: TripStore, val local: LocalStore, val userId: java.util.UUID?, cacheDir: java.io.File? = null) {
+class AppEnvironment(
+    val backend: Backend, val store: TripStore, val local: LocalStore, val userId: java.util.UUID?, cacheDir: java.io.File? = null,
+    scheduler: AlarmScheduling = NoAlarmScheduling, alarmCache: java.io.File? = null, val settings: android.content.SharedPreferences? = null,
+    onWiFi: () -> Boolean = { true },
+) {
     val chat = com.asray.asraysplit.features.chat.ChatStore(backend.chat, userId, "")
-    val photos = com.asray.asraysplit.features.photos.PhotoAlbum(backend.photos, cacheDir?.let { java.io.File(it, userId?.toString() ?: "demo") }, userId, "")
+    val photos = com.asray.asraysplit.features.photos.PhotoAlbum(backend.photos, cacheDir?.let { java.io.File(it, userId?.toString() ?: "demo") }, userId, "",
+        onWiFi)
+    val alarms = AlarmCenter(backend.alarms, scheduler, alarmCache).apply {
+        currentUser = { userId }
+        trips = { store.state.value.activeTrips }
+    }
 }
 
 /**
@@ -99,15 +128,25 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     private var authJob: Job? = null
     private var toastJob: Job? = null
     private val network: NetworkStatus = context?.let { AndroidNetworkStatus(it) } ?: AlwaysOnline
+    val settings: android.content.SharedPreferences? = context?.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val scheduler: AlarmScheduling = context?.let { AndroidAlarmScheduler(it) } ?: NoAlarmScheduling
+    private var demoSaveJob: Job? = null
+    private val demoFile get() = context?.filesDir?.let { java.io.File(it, "demo/server.json") }
 
     fun start() {
-        context?.getSharedPreferences("settings", Context.MODE_PRIVATE)?.getString("appearance", null)?.let { appearance.value = Appearance.valueOf(it) }
+        settings?.getString("appearance", null)?.let { appearance.value = Appearance.valueOf(it) }
+        // Demo mode survives restarts (like iOS): reopen the saved demo trip instead of the sign-in screen.
+        if (forceDemo.not() && settings?.getBoolean("demo.active", false) == true) { enterDemoMode(restore = true); return }
+        startAuth(listenOnly = false)
+    }
+
+    private fun startAuth(listenOnly: Boolean) {
         val backend = supabase
-        if (backend == null) { phase.value = Phase.SignedOut; return }
+        if (backend == null) { if (!listenOnly) phase.value = Phase.SignedOut; return }
         authJob = scope.launch {
             backend.stateChanges().collect { state ->
                 when (state) {
-                    is AuthState.SignedIn -> if (_env.value?.userId != state.userId) openSession(backend.asBackend(), state.userId)
+                    is AuthState.SignedIn -> if (_env.value?.userId != state.userId && !isDemo) openSession(backend.asBackend(), state.userId)
                     AuthState.SignedOut -> if (!isDemo) { closeSession(); phase.value = Phase.SignedOut }
                     AuthState.Unknown -> Unit
                 }
@@ -117,14 +156,17 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
 
     fun setAppearance(value: Appearance) {
         appearance.value = value
-        context?.getSharedPreferences("settings", Context.MODE_PRIVATE)?.edit()?.putString("appearance", value.name)?.apply()
+        settings?.edit()?.putString("appearance", value.name)?.apply()
     }
 
     private suspend fun openSession(backend: Backend, userId: java.util.UUID) {
         closeSession()
         val local: LocalStore = context?.let { RoomLocalStore.open(it, userId.toString().lowercase()) } ?: MemoryLocalStore()
         val store = TripStore(local, SyncEngine(local, backend.trips, backend.ledger, network), backend, network, scope).apply { currentUserId = userId }
-        _env.value = AppEnvironment(backend, store, local, userId, context?.filesDir)
+        val env = AppEnvironment(backend, store, local, userId, context?.filesDir, scheduler,
+            context?.filesDir?.let { java.io.File(it, "alarms/${userId.toString().lowercase()}.json") }, settings,
+            onWiFi = { (network as? AndroidNetworkStatus)?.isUnmetered ?: true })
+        _env.value = env
         try {
             val p = backend.account.fetchProfile()
             profile.value = p
@@ -134,6 +176,22 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
             phase.value = Phase.Ready
         }
         store.start()
+        startAlarms(env)
+    }
+
+    /** Re-reads every trip's alarms once trips load, and keeps re-planning rings as trips change. */
+    private fun startAlarms(env: AppEnvironment) {
+        env.alarms.reschedule()
+        // Photo uploads wait for Wi-Fi; send them when it comes back.
+        (network as? AndroidNetworkStatus)?.let { n -> scope.launch { n.unmeteredChanges().collect { if (_env.value === env) env.photos.networkChanged() } } }
+        scope.launch {
+            var loaded = emptySet<java.util.UUID>()
+            env.store.state.collect { s ->
+                if (_env.value !== env) return@collect
+                val ids = s.activeTrips.map { it.id }.toSet()
+                if (ids != loaded) { loaded = ids; env.alarms.refreshAll() }
+            }
+        }
     }
 
     private fun closeSession() {
@@ -143,21 +201,47 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         profile.value = null
     }
 
-    /** Demo mode: an in-memory server seeded with the Lisbon trip. Nothing is uploaded. */
-    fun enterDemoMode() {
+    /** Demo mode: an in-memory server seeded with the Lisbon trip. Nothing is uploaded; it's saved on this phone. */
+    fun enterDemoMode(restore: Boolean = false) {
         scope.launch {
             val demo = InMemoryBackend()
-            DemoData.seed(demo.server)
+            val saved = if (restore) demoFile?.takeIf { it.exists() }?.let { f ->
+                runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { com.asray.asraysplit.core.support.JsonCoding.json.decodeFromString(
+                    com.asray.asraysplit.data.demo.InMemoryServer.Snapshot.serializer(), f.readText()) } }.getOrNull()
+            } else null
+            if (saved != null) demo.server.restore(saved) else DemoData.seed(demo.server)
             val backend = demo.asBackend()
             closeSession()
+            settings?.edit()?.putBoolean("demo.active", true)?.apply()
             val local = MemoryLocalStore()
             val store = TripStore(local, SyncEngine(local, backend.trips, backend.ledger, AlwaysOnline), backend, AlwaysOnline, scope).apply { currentUserId = DemoData.DEMO_USER_ID }
-            _env.value = AppEnvironment(backend, store, local, DemoData.DEMO_USER_ID)
+            val env = AppEnvironment(backend, store, local, DemoData.DEMO_USER_ID, context?.cacheDir, scheduler, null, settings)
+            _env.value = env
             profile.value = backend.account.fetchProfile()
             store.reload()
             store.syncNow()
             phase.value = Phase.Ready
             store.start()
+            startAlarms(env)
+            persistDemo(demo)
+        }
+    }
+
+    private fun persistDemo(demo: InMemoryBackend) {
+        val file = demoFile ?: return
+        demoSaveJob?.cancel()
+        demoSaveJob = scope.launch {
+            suspend fun save() {
+                val snapshot = demo.server.snapshot()
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    file.parentFile?.mkdirs()
+                    val tmp = java.io.File(file.parentFile, "server.json.tmp")
+                    tmp.writeText(com.asray.asraysplit.core.support.JsonCoding.json.encodeToString(com.asray.asraysplit.data.demo.InMemoryServer.Snapshot.serializer(), snapshot))
+                    tmp.renameTo(file)
+                }
+            }
+            save()
+            demo.server.mutations.collect { delay(400); runCatching { save() } }
         }
     }
 
@@ -173,6 +257,8 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     fun signOut() {
         scope.launch {
             val wasDemo = isDemo
+            leaveDemo()
+            _env.value?.alarms?.wipe()
             runCatching { _env.value?.store?.wipeLocalData() }
             closeSession()
             if (!wasDemo) runCatching { supabase?.signOut() }
@@ -184,10 +270,20 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
     suspend fun deleteAccount() {
         val env = _env.value ?: return
         env.backend.account.deleteAccount()
+        leaveDemo()
+        env.alarms.wipe()
         runCatching { env.store.wipeLocalData() }
         closeSession()
         if (env.backend.kind != Backend.Kind.DEMO) runCatching { supabase?.signOut() }
         phase.value = Phase.SignedOut
+    }
+
+    private fun leaveDemo() {
+        demoSaveJob?.cancel(); demoSaveJob = null
+        settings?.edit()?.remove("demo.active")?.apply()
+        demoFile?.delete()
+        // A restored demo session skipped auth; start listening so signing in works.
+        if (authJob == null) scope.launch { delay(50); if (!isDemo) startAuth(listenOnly = true) }
     }
 
     fun show(t: Toast) {

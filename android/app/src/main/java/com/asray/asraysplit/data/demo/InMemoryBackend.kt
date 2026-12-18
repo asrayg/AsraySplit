@@ -53,11 +53,20 @@ class InMemoryBackend(
     val server: InMemoryServer = InMemoryServer(),
     private val user: UserID = DemoData.DEMO_USER_ID,
 ) : AuthService, TripService, LedgerService, ReceiptService, AccountService, ExchangeRateService, RealtimeService,
-    ChatService, PhotoService, LocationService, ItineraryService {
+    ChatService, PhotoService, LocationService, ItineraryService, com.asray.asraysplit.data.AlarmService {
 
     private val state = MutableStateFlow<AuthState>(AuthState.SignedIn(user, null))
 
-    fun asBackend() = Backend(Backend.Kind.DEMO, this, this, this, this, this, this, this, this, this, this, this)
+    fun asBackend() = Backend(Backend.Kind.DEMO, this, this, this, this, this, this, this, this, this, this, this, this)
+
+    override suspend fun listAlarms(tripId: TripID) = server.alarms(tripId, user)
+    override suspend fun saveAlarm(draft: com.asray.asraysplit.core.model.AlarmDraft, expectedRevision: Int) = server.saveAlarm(draft, expectedRevision, user)
+    override suspend fun deleteAlarm(id: java.util.UUID) = server.deleteAlarm(id, user)
+    override suspend fun setAlarmAck(id: java.util.UUID, muted: Boolean?, acknowledged: Boolean?, occurrence: java.time.Instant?) =
+        server.setAlarmAck(id, muted, acknowledged, occurrence, user)
+    override fun alarmChanges(tripId: TripID): kotlinx.coroutines.flow.Flow<Unit> =
+        kotlinx.coroutines.flow.flow { server.changes.collect { if (it == tripId) emit(Unit) } }
+    override suspend fun setTripAppIcon(tripId: TripID, icon: String?) = server.setTripAppIcon(tripId, icon, user)
 
     // Auth: demo is always signed in as the demo user.
     override suspend fun currentState(): AuthState = state.value
