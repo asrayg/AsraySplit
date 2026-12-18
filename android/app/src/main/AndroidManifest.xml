@@ -24,6 +24,8 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.AsraySplit">
+        <!-- Receipt text recognition comes from Google Play services; download it at install time. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
