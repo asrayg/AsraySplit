@@ -115,6 +115,7 @@ struct SettingsView: View {
                     Link(destination: app.env.config.termsURL) { Label("Terms of service", systemImage: "doc.plaintext") }
                     Link(destination: app.env.config.supportURL) { Label("Help & support", systemImage: "questionmark.circle") }
                     NavigationLink { ScanPrivacyView() } label: { Label("How receipt scanning works", systemImage: "sparkles") }
+                        .accessibilityIdentifier("scanPrivacyLink")
                 }
 
                 if !BuildFlavor.isCrew {

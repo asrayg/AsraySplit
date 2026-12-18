@@ -107,6 +107,16 @@ final class AuthSettingsUITests: XCTestCase {
         XCTAssertTrue(element.isHittable, "\(element) on screen")
     }
 
+    /// Taps a row and waits for where it leads. Newer iOS lays a floating tab bar over the list, and a tap
+    /// during the scroll's deceleration can land on nothing, so nudge the row up and try again.
+    private func tap(_ element: XCUIElement, until destination: XCUIElement, in app: XCUIApplication) {
+        for attempt in 0..<3 {
+            if attempt > 0 { app.swipeUp(velocity: .slow) }
+            if element.isHittable { element.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap() }
+            if destination.waitForExistence(timeout: 4) { return }
+        }
+    }
+
     private func signOut(_ app: XCUIApplication) {
         openSettings(app)
         let signOut = app.buttons["signOut"]
@@ -203,8 +213,10 @@ final class AuthSettingsUITests: XCTestCase {
         // An unknown address looks the same as a real one (no account lookup through this form).
         replace(app.textFields["emailField"], with: "stranger@example.com")
         app.buttons["Forgot password?"].tap()
-        XCTAssertTrue(app.textFields["emailCodeField"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'stranger@example.com'")).firstMatch.exists)
+        XCTAssertTrue(app.textFields["emailCodeField"].waitForExistence(timeout: 10), "code screen for an unknown address")
+        // Newer iOS can expose the sentence as a non-static-text element, so match any element.
+        let sentTo = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'stranger@example.com'")).firstMatch
+        XCTAssertTrue(sentTo.waitForExistence(timeout: 5), "says where the code went")
         enterCode(app, newPassword: "sunset2027")
         expectAlert(app, containing: "wrong or has expired")
         app.buttons["Back"].tap()
@@ -214,7 +226,7 @@ final class AuthSettingsUITests: XCTestCase {
 
         // The code and the new password on one screen; a too-weak password keeps the button off.
         let field = app.textFields["emailCodeField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "code screen for the real address")
         replace(field, with: "12345678")
         replace(app.secureTextFields["newPasswordField"], with: "short1")
         XCTAssertFalse(app.buttons["emailCodeSubmit"].isEnabled)
@@ -300,14 +312,14 @@ final class AuthSettingsUITests: XCTestCase {
         let iconLink = app.buttons["appIconLink"]
         if iconLink.waitForExistence(timeout: 2) {
             scrollTo(iconLink, in: app)
-            iconLink.tap()
+            tap(iconLink, until: app.navigationBars["App icon"], in: app)
             XCTAssertTrue(app.navigationBars["App icon"].waitForExistence(timeout: 8), "App icon opens")
             app.navigationBars["App icon"].buttons.element(boundBy: 0).tap()
         }
-        let scanning = app.buttons["How receipt scanning works"]
+        let scanning = app.buttons["scanPrivacyLink"]
         scrollTo(scanning, in: app)
-        scanning.tap()
-        XCTAssertTrue(app.navigationBars["Scanning & privacy"].waitForExistence(timeout: 8), "Scanning & privacy opens")
+        tap(scanning, until: app.navigationBars["Scanning & privacy"], in: app)
+        XCTAssertTrue(app.navigationBars["Scanning & privacy"].exists, "Scanning & privacy opens")
         app.navigationBars["Scanning & privacy"].buttons.element(boundBy: 0).tap()
 
         // Export makes a file to share.
