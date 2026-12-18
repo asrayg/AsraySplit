@@ -44,7 +44,10 @@ struct AppEnvironment {
             backend = inMemory.backend
         }
         let nearby = NearbyMesh()
-        return AppEnvironment(config: config, backend: backend, store: TripStore(local: local, backend: backend, network: network),
+        let store = TripStore(local: local, backend: backend, network: network)
+        // UI tests must not touch the real home-screen widget.
+        if !uiTesting { store.widgets = WidgetSnapshotWriter.live() }
+        return AppEnvironment(config: config, backend: backend, store: store,
                               network: network, notifications: NotificationCoordinator(),
                               scanner: ReceiptScanCoordinator(receipts: backend.receipts, nearby: nearby), nearby: nearby,
                               chat: ChatStore(service: backend.chat, nearby: nearby),

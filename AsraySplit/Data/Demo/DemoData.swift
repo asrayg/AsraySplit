@@ -66,7 +66,50 @@ enum DemoData {
         if !arguments.contains("-uiTesting") || arguments.contains("-demoShowcase") {
             await seedPlan(server, trip: trip, user: user, now: now)
             await seedPhotos(server, trip: trip, user: user, now: now)
+            if let icon = tripPhoto() { _ = try? await server.setTripIcon(trip.id, jpeg: icon, by: user) }
         }
+    }
+
+    /// A drawn "group photo" for the trip (Lisbon rooftops at sunset), so the trip icon and widget show a picture.
+    static func tripPhoto(side: CGFloat = 512) -> Data? {
+        let size = CGSize(width: side, height: side)
+        let image = UIGraphicsImageRenderer(size: size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true; return f }()).image { ctx in
+            let cg = ctx.cgContext
+            let sky = [#colorLiteral(red: 0.36, green: 0.42, blue: 0.78, alpha: 1).cgColor, #colorLiteral(red: 0.98, green: 0.55, blue: 0.45, alpha: 1).cgColor, #colorLiteral(red: 1.0, green: 0.82, blue: 0.55, alpha: 1).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: sky, locations: [0, 0.6, 1]) {
+                cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: side * 0.62), options: [.drawsAfterEndLocation])
+            }
+            UIColor(red: 1, green: 0.93, blue: 0.75, alpha: 0.95).setFill()
+            cg.fillEllipse(in: CGRect(x: side * 0.56, y: side * 0.3, width: side * 0.2, height: side * 0.2))
+            // River
+            UIColor(red: 0.29, green: 0.42, blue: 0.62, alpha: 1).setFill()
+            cg.fill(CGRect(x: 0, y: side * 0.5, width: side, height: side * 0.12))
+            UIColor.white.withAlphaComponent(0.35).setFill()
+            for row in 0..<3 { cg.fill(CGRect(x: side * (0.55 + CGFloat(row) * 0.03), y: side * (0.52 + CGFloat(row) * 0.03), width: side * (0.22 - CGFloat(row) * 0.05), height: 3)) }
+            // Hillside of houses with terracotta roofs, back rows first.
+            let walls: [UIColor] = [#colorLiteral(red: 0.98, green: 0.88, blue: 0.62, alpha: 1), #colorLiteral(red: 0.95, green: 0.67, blue: 0.55, alpha: 1), #colorLiteral(red: 0.98, green: 0.96, blue: 0.9, alpha: 1), #colorLiteral(red: 0.62, green: 0.8, blue: 0.85, alpha: 1), #colorLiteral(red: 0.96, green: 0.78, blue: 0.45, alpha: 1)]
+            let roof = #colorLiteral(red: 0.75, green: 0.33, blue: 0.2, alpha: 1)
+            for row in 0..<4 {
+                let baseY = side * (0.6 + CGFloat(row) * 0.11)
+                let width = side * (0.13 + CGFloat(row) * 0.02)
+                var x = -CGFloat(row % 2) * width * 0.5
+                var index = row
+                while x < side {
+                    let height = width * (0.9 + CGFloat((index * 7) % 5) * 0.12)
+                    walls[index % walls.count].setFill()
+                    cg.fill(CGRect(x: x, y: baseY, width: width - 2, height: height + side * 0.2))
+                    roof.setFill()
+                    let peak = UIBezierPath()
+                    peak.move(to: CGPoint(x: x - 3, y: baseY + 1)); peak.addLine(to: CGPoint(x: x + width / 2, y: baseY - width * 0.32))
+                    peak.addLine(to: CGPoint(x: x + width + 1, y: baseY + 1)); peak.close(); peak.fill()
+                    UIColor(red: 0.3, green: 0.3, blue: 0.4, alpha: 0.55).setFill()
+                    cg.fill(CGRect(x: x + width * 0.22, y: baseY + width * 0.25, width: width * 0.18, height: width * 0.24))
+                    cg.fill(CGRect(x: x + width * 0.58, y: baseY + width * 0.25, width: width * 0.18, height: width * 0.24))
+                    x += width; index += 1
+                }
+            }
+        }
+        return image.jpegData(compressionQuality: 0.85)
     }
 
     /// A short Lisbon plan with map pins, so the Plan tab and the map aren't empty in the demo.

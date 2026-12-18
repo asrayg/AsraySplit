@@ -52,6 +52,10 @@ struct AsraySplitApp: App {
                 }
         }
         .onChange(of: scenePhase) { _, phase in
+            // Leaving the app: make sure the home-screen widget shows the latest numbers.
+            if phase == .background, model.phase == .ready, let widgets = model.store.widgets {
+                Task { await widgets.write(model.store) }
+            }
             guard phase == .active, model.phase == .ready else { return }
             model.processSharedInbox()
             model.env.location.resume()

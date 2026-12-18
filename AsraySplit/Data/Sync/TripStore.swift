@@ -29,6 +29,8 @@ final class TripStore {
     var currentUserID: UserID?
     /// Sends queued writes right after each local write. Tests that script the network turn this off and drain explicitly.
     var drainsAfterWrites = true
+    /// Keeps the home-screen widget's snapshot current; nil in tests and UI tests.
+    var widgets: WidgetSnapshotWriter?
 
     let local: LocalStore
     let sync: SyncEngine
@@ -86,6 +88,7 @@ final class TripStore {
         version &+= 1
         updateRealtimeSubscriptions()
         SharedInbox.shared()?.writeTrips(activeTrips.map { SharedTripSummary(id: $0.id, name: $0.name, emoji: $0.emoji) })
+        widgets?.setNeedsUpdate(self)
     }
 
     /// Delivers pending work, then pulls canonical data for every trip.
@@ -429,5 +432,6 @@ final class TripStore {
         operations = []
         version &+= 1
         SharedInbox.shared()?.clear()
+        widgets?.wipe()
     }
 }
