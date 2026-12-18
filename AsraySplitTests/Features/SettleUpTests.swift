@@ -180,6 +180,29 @@ final class BatchPaymentsModelTests: XCTestCase {
         XCTAssertEqual(Set(attempts.map(\.idempotencyKey)).count, 3)
     }
 
+    func testRetrySendsTheIdenticalPayloadEvenLater() async {
+        let parsed = ParsedPayments(items: [
+            ParsedPayment(fromParticipantId: ids[0], toParticipantId: ids[1], amountMinor: 4000, currency: .eur, method: .venmo, sourceText: "a"),
+        ], unparsed: [])
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        var attempts: [SettlementPayload] = []
+        var fail = true
+        let model = BatchPaymentsModel(tripID: trip.id, baseCurrency: .eur, parse: { _ in parsed }, record: { payload in
+            attempts.append(payload)
+            if fail { throw AppError.server(message: nil) }
+        }, clock: { now })
+        model.text = "maya paid sam 40"
+        await model.read()
+        _ = await model.recordAll()
+        now = now.addingTimeInterval(600)
+        fail = false
+        let done = await model.recordAll()
+        XCTAssertTrue(done)
+        XCTAssertEqual(attempts.count, 2)
+        XCTAssertEqual(attempts[0], attempts[1], "same key, same payload: the server treats the retry as a replay")
+        XCTAssertEqual(attempts[1].settledAt, Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
     func testReadErrorsStayOnTheText() async {
         let model = BatchPaymentsModel(tripID: trip.id, baseCurrency: .eur, parse: { _ in throw AppError.rateLimited(message: nil) }, record: { _ in })
         model.text = "maya paid sam 40"

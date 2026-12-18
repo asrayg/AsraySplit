@@ -14,6 +14,8 @@ final class BatchPaymentsModel {
         /// Also the settlement id.
         let id: UUID
         let idempotencyKey: UUID
+        /// Fixed when the row is read, so a retry sends exactly the same payload under the same key.
+        let settledAt: Date
         var from: ParticipantID?
         var to: ParticipantID?
         var amountMinor: Int64?
@@ -26,10 +28,11 @@ final class BatchPaymentsModel {
         var writtenAmount: String?
         var status: Status = .pending
 
-        init(id: UUID = UUID(), idempotencyKey: UUID = UUID(), from: ParticipantID?, to: ParticipantID?, amountMinor: Int64?,
+        init(id: UUID = UUID(), idempotencyKey: UUID = UUID(), settledAt: Date = Date(), from: ParticipantID?, to: ParticipantID?, amountMinor: Int64?,
              method: PaymentMethod = .cash, note: String = "", sourceText: String = "", needsCheck: Bool = false, writtenAmount: String? = nil) {
             self.id = id
             self.idempotencyKey = idempotencyKey
+            self.settledAt = settledAt
             self.from = from
             self.to = to
             self.amountMinor = amountMinor
@@ -105,7 +108,7 @@ final class BatchPaymentsModel {
 
     func row(from item: ParsedPayment) -> Row {
         let sameCurrency = item.currency == baseCurrency
-        return Row(from: item.fromParticipantId, to: item.toParticipantId,
+        return Row(settledAt: clock(), from: item.fromParticipantId, to: item.toParticipantId,
                    amountMinor: sameCurrency ? item.amountMinor : nil,
                    method: item.method, note: item.note ?? "", sourceText: item.sourceText,
                    needsCheck: item.confidence == .low || !sameCurrency,
@@ -119,7 +122,7 @@ final class BatchPaymentsModel {
     }
 
     func addRow() {
-        rows.append(Row(from: nil, to: nil, amountMinor: nil, needsCheck: true))
+        rows.append(Row(settledAt: clock(), from: nil, to: nil, amountMinor: nil, needsCheck: true))
     }
 
     func delete(_ id: Row.ID) {
@@ -143,7 +146,6 @@ final class BatchPaymentsModel {
         recordedThisRun = 0
         error = nil
         defer { isRecording = false }
-        let now = clock()
         for row in remaining {
             guard let index = rows.firstIndex(where: { $0.id == row.id }),
                   let from = row.from, let to = row.to, let amount = row.amountMinor else { continue }
@@ -151,7 +153,7 @@ final class BatchPaymentsModel {
             let note = row.note.trimmingCharacters(in: .whitespacesAndNewlines)
             let payload = SettlementPayload(id: row.id, idempotencyKey: row.idempotencyKey, fromParticipantId: from, toParticipantId: to,
                                             amountMinor: amount, currency: baseCurrency, method: row.method, reference: nil,
-                                            note: note.isEmpty ? nil : String(note.prefix(500)), settledAt: now)
+                                            note: note.isEmpty ? nil : String(note.prefix(500)), settledAt: row.settledAt)
             do {
                 try await record(payload)
                 rows[index].status = .recorded
