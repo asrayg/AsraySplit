@@ -224,15 +224,38 @@ fun ToastHost(toast: Toast?, onUndo: () -> Unit, modifier: Modifier = Modifier) 
 fun NavBar(title: String, onBack: (() -> Unit)? = null, backLabel: String = "Back", large: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val c = Theme.colors
     Column(Modifier.fillMaxWidth().background(c.canvas)) {
-        Box(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp)) {
-            if (onBack != null) Row(Modifier.align(Alignment.CenterStart).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 4.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", tint = c.brand, modifier = Modifier.size(20.dp))
-                Text(backLabel, style = IosType.body, color = c.brand, maxLines = 1)
+        // Leading, centred title, trailing. The title gets whatever is left between the two sides (like UIKit),
+        // so a busy trailing side never draws over it.
+        androidx.compose.ui.layout.Layout(
+            contents = listOf(
+                {
+                    if (onBack != null) Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).padding(horizontal = 4.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", tint = c.brand, modifier = Modifier.size(20.dp))
+                        Text(backLabel, style = IosType.body, color = c.brand, maxLines = 1)
+                    }
+                },
+                { if (!large) Text(title, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions) },
+            ),
+            modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp),
+        ) { (lead, mid, trail), constraints ->
+            val w = constraints.maxWidth; val h = constraints.maxHeight
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val t = trail.map { it.measure(loose) }
+            val tw = t.maxOfOrNull { it.width } ?: 0
+            val l = lead.map { it.measure(loose.copy(maxWidth = (w - tw).coerceAtLeast(0))) }
+            val lw = l.maxOfOrNull { it.width } ?: 0
+            val gap = 8.dp.roundToPx()
+            val m = mid.map { it.measure(loose.copy(maxWidth = (w - lw - tw - 2 * gap).coerceAtLeast(0))) }
+            layout(w, h) {
+                l.forEach { it.place(0, (h - it.height) / 2) }
+                t.forEach { it.place(w - it.width, (h - it.height) / 2) }
+                m.forEach {
+                    val lo = lw + gap; val hi = (w - tw - gap - it.width).coerceAtLeast(lo)
+                    if (it.width > 0) it.place(((w - it.width) / 2).coerceIn(lo, hi), (h - it.height) / 2)
+                }
             }
-            if (!large) Text(title, style = IosType.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp))
-            Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
         }
         if (large) Text(title, style = IosType.largeTitle, color = c.label, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
     }
