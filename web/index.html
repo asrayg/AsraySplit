@@ -68,6 +68,20 @@
     @keyframes float { 50% { translate:0 -14px; } }
     @media (max-width:760px) { .hero .phones .phone:nth-child(2) { margin:0; } }
     @media (prefers-reduced-motion: reduce) { .hero .phones .phone { animation:none; } .hero .phones .stack { transition:none; } }
+    /* Hero: text on the left, the phone stack beside it on wide screens; stacked on smaller ones. */
+    .hero { padding-bottom:64px; }
+    @media (min-width:980px) {
+      .wrap.hero-grid { max-width:1200px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); align-items:center; gap:8px; text-align:left; }
+      .hero-grid h1 { margin:22px 0 14px; font-size:clamp(44px,4.6vw,60px); }
+      .hero-grid .lead { margin:0; font-size:19px; }
+      .hero-grid .ctas, .hero-grid .stores { justify-content:flex-start; }
+      .hero-grid .ctas { margin-bottom:0; }
+      .hero .phones { padding-top:0; }
+      .hero .phones .phone { width:210px; border-radius:34px; border-width:7px; }
+      .hero .phones .phone:nth-child(2) { width:240px; }
+      .hero .phones .phone:nth-child(1) { margin-right:-48px; }
+      .hero .phones .phone:nth-child(3) { margin-left:-48px; }
+    }
 
     section { padding:96px 0; }
     section.alt { background:var(--alt); }
@@ -143,14 +157,14 @@
   </nav>
 
   <header class="hero">
-    <div class="wrap">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
       <img class="icon" src="/img/icon.png" alt="AsraySplit app icon" width="96" height="96">
       <h1>The whole group trip, in one app.</h1>
       <p class="lead">You’re there now. Split costs as they happen, keep the group chat, pool everyone’s photos, follow the plan on a map, and make sure nobody sleeps through the 6 AM shuttle. Even with no signal.</p>
       <div class="ctas"><div class="stores"><a class="store" href="https://apps.apple.com/app/id6834583281"><svg width="17" height="20" viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM11.6 3c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg><span><small>Download on the</small>App Store</span></a><a class="store" href="https://play.google.com/store/apps/details?id=com.asray.asraysplit"><svg width="18" height="20" viewBox="0 0 22 24" aria-hidden="true"><path fill="#4285F4" d="M1 .6 12 12 1 23.4c-.3-.2-.5-.6-.5-1.1V1.7c0-.5.2-.9.5-1.1z"/><path fill="#34A853" d="M1 .6c.4-.3 1-.3 1.6 0L16 8.2 12 12z"/><path fill="#EA4335" d="M1 23.4c.4.3 1 .3 1.6 0L16 15.8 12 12z"/><path fill="#FBBC04" d="m16 8.2 4.4 2.5c1 .6 1 2 0 2.6L16 15.8 12 12z"/></svg><span><small>Get it on</small>Google Play</span></a></div><a href="#try">Try the splitter ›</a></div>
-    </div>
-    <div class="hero-foot">
-      <div class="wrap phones" id="stage"><div class="stack" id="stack">
+      </div>
+      <div class="phones" id="stage"><div class="stack" id="stack">
         <div class="phone"><img src="/img/08-map.jpg" alt="The trip plan on a map"></div>
         <div class="phone"><img src="/img/02-trip.jpg" alt="A trip's expenses"></div>
         <div class="phone"><img src="/img/05-chat.jpg" alt="The trip chat"></div>
