@@ -138,6 +138,13 @@ final class SupabaseBackend: AlarmService, AuthService, TripService, LedgerServi
         }
     }
 
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws {
+        try await call {
+            _ = try await client.auth.signInWithIdToken(
+                credentials: OpenIDConnectCredentials(provider: .google, idToken: idToken, accessToken: accessToken, nonce: nonce))
+        }
+    }
+
     func sendMagicLink(to email: String) async throws {
         try await call { try await client.auth.signInWithOTP(email: email, redirectTo: redirectURL, shouldCreateUser: true) }
     }

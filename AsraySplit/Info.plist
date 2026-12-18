@@ -74,6 +74,8 @@
 	<string>Choose receipt photos to split and photos to add to your trip album.</string>
 	<key>SupportEmail</key>
 	<string>$(SUPPORT_EMAIL)</string>
+	<key>GoogleClientID</key>
+	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
 	<key>SupabaseHost</key>
 	<string>$(SUPABASE_HOST)</string>
 	<key>SupabasePublishableKey</key>

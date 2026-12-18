@@ -26,6 +26,7 @@ protocol AuthService: AnyObject, Sendable {
     func currentState() async -> AuthState
     func stateChanges() -> AsyncStream<AuthState>
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws
     func sendMagicLink(to email: String) async throws
     func signUp(email: String, password: String) async throws -> SignUpOutcome
     func signIn(email: String, password: String) async throws
