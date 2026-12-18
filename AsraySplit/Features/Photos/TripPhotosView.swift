@@ -216,7 +216,11 @@ struct TripPhotosView: View {
             PhotoEditorView(photos: batch.photos)
         }
         .task { await seedUITestPhotosIfNeeded() }
-        .task { await album.refreshFolders(tripID: tripID) }
+        .task {
+            await album.refreshFolders(tripID: tripID)
+            // Demo photos live on this phone, so there's no data cost to wait out: show the album straight away.
+            if app.env.backend.kind == .demo { await album.sync(tripIDs: [tripID], allowCellular: true) }
+        }
         // Backfill filter previews for photos added before previews existed (no-op when turned off).
         .task(id: photos.count) { album.ensurePreviews(photos.map(\.id)) }
     }
