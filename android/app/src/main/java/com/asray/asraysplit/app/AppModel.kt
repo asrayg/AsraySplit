@@ -66,7 +66,10 @@ class AndroidNetworkStatus(context: Context) : NetworkStatus {
 }
 
 /** Everything a signed-in (or demo) session needs. Recreated on sign-in/out so accounts never share caches. */
-class AppEnvironment(val backend: Backend, val store: TripStore, val local: LocalStore, val userId: java.util.UUID?)
+class AppEnvironment(val backend: Backend, val store: TripStore, val local: LocalStore, val userId: java.util.UUID?, cacheDir: java.io.File? = null) {
+    val chat = com.asray.asraysplit.features.chat.ChatStore(backend.chat, userId, "")
+    val photos = com.asray.asraysplit.features.photos.PhotoAlbum(backend.photos, cacheDir?.let { java.io.File(it, userId?.toString() ?: "demo") }, userId, "")
+}
 
 /**
  * App-wide state (iOS `AppModel`): which backend is active, the auth phase, the profile, toasts and errors.
@@ -121,7 +124,7 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         closeSession()
         val local: LocalStore = context?.let { RoomLocalStore.open(it, userId.toString().lowercase()) } ?: MemoryLocalStore()
         val store = TripStore(local, SyncEngine(local, backend.trips, backend.ledger, network), backend, network, scope).apply { currentUserId = userId }
-        _env.value = AppEnvironment(backend, store, local, userId)
+        _env.value = AppEnvironment(backend, store, local, userId, context?.filesDir)
         try {
             val p = backend.account.fetchProfile()
             profile.value = p

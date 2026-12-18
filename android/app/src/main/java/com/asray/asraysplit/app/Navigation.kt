@@ -10,6 +10,7 @@ import java.util.UUID
 val LocalAppModel = compositionLocalOf<AppModel> { error("No AppModel") }
 val LocalStore = compositionLocalOf<TripStore> { error("No TripStore") }
 val LocalNav = compositionLocalOf<NavController> { error("No NavController") }
+val LocalEnv = compositionLocalOf<AppEnvironment> { error("No environment") }
 
 /** Route strings (iOS `Route` + sheets). */
 object Routes {

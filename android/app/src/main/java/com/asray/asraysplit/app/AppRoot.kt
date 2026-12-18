@@ -88,7 +88,7 @@ fun AppRoot(app: AppModel) {
                         AppModel.Phase.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Theme.colors.brand)
                         AppModel.Phase.SignedOut -> SignInScreen(app)
                         AppModel.Phase.NeedsProfile -> ProfileSetupScreen(app)
-                        AppModel.Phase.Ready -> env?.let { e -> CompositionLocalProvider(LocalStore provides e.store) { MainNav(app) } }
+                        AppModel.Phase.Ready -> env?.let { e -> CompositionLocalProvider(LocalStore provides e.store, LocalEnv provides e) { MainNav(app) } }
                     }
                 }
                 ToastHost(toast, onUndo = {
