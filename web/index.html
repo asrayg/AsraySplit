@@ -87,6 +87,7 @@
     section.alt { background:var(--alt); }
     .head { max-width:640px; margin-bottom:44px; }
     .head p { font-size:19px; color:var(--muted); margin-top:12px; }
+    .eyebrow { font-size:14px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
 
     .features { display:grid; grid-template-columns:repeat(3,1fr); gap:36px 32px; }
     @media (max-width:800px) { .features { grid-template-columns:1fr 1fr; } }
@@ -159,7 +160,7 @@
   <nav>
     <div class="wrap">
       <a class="brand" href="/"><img src="/img/icon.png" alt="">AsraySplit</a>
-      <div class="links"><a href="#how">How it works</a><a href="#try">Try it</a><a href="/support">Support</a><a class="get" href="#download">Get the app</a></div>
+      <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#try">Try it</a><a href="#faq">FAQ</a><a class="get" href="#download">Get the app</a></div>
     </div>
   </nav>
 
@@ -179,8 +180,9 @@
     </div>
   </header>
 
-  <section class="alt" style="padding-top:72px">
+  <section class="alt" id="features">
     <div class="wrap">
+      <div class="head"><h2>Everything the trip needs.</h2><p>One app for the group, from the first night to the last payment.</p></div>
       <div class="features">
         <div class="feature"><span class="sym">¢</span><h3>Split as you go</h3><p>Log it in seconds or scan the receipt. Exact to the cent, any currency, fewest payments to settle.</p></div>
         <div class="feature"><span class="sym">💬</span><h3>The trip chat</h3><p>One chat per trip, with replies, reactions and photos. No more scrolling past last month’s group chat.</p></div>
@@ -192,43 +194,35 @@
     </div>
   </section>
 
-  <section>
+  <section id="how">
     <div class="wrap">
+      <div class="head"><h2>How it works</h2></div>
+      <div class="steps">
+        <div class="step"><h3>Start the trip</h3><p>Make the trip and get the group in with a link, a QR code or an 8-letter code.</p></div>
+        <div class="step"><h3>Live it together</h3><p>Chat, drop photos, check today’s plan and log costs as they happen, all in one place.</p></div>
+        <div class="step"><h3>Settle up and go home</h3><p>See the fewest payments that square everyone, record them with a tap, and save the album.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="tour">
+    <div class="wrap">
+      <p class="eyebrow">A day on the trip</p>
       <div class="showcase">
-        <div class="copy"><h2>Everyone sees the same numbers.</h2><p>Balances are worked out on the server from every expense, so every phone in the group shows exactly the same thing. Split evenly, by shares, exact amounts, or item by item from a receipt.</p></div>
-        <div class="phone"><img src="/img/04-add-expense.jpg" alt="Adding an expense" loading="lazy"></div>
+        <div class="copy"><h2>The plan, the map, and a wake-up call.</h2><p>Paste the itinerary from anywhere and it becomes days you can edit, with every stop pinned on the map and a heads-up before it starts. The trip leader can set group alarms that ring on everyone’s phone (through silent mode on iOS 26) and keep going until you tap “I’m up”.</p></div>
+        <div class="phone"><img src="/img/08-map.jpg" alt="The plan pinned on the trip map" loading="lazy"></div>
       </div>
       <div class="showcase flip">
         <div class="copy"><h2>One album for the whole trip.</h2><p>Everyone’s photos land in one shared album, in full quality. Sort them into folders, edit them, and save any or all of them to your camera roll. Photos are kept until 14 days after the trip, and you get a week’s notice with a one-tap “Save all”.</p></div>
         <div class="phone"><img src="/img/06-photos.jpg" alt="The shared trip album" loading="lazy"></div>
       </div>
       <div class="showcase">
-        <div class="copy"><h2>Works with no signal at all.</h2><p>On iPhone, phones on the same trip talk to each other directly over Bluetooth and peer-to-peer Wi‑Fi. Keep chatting, pass photos around, and even have a friend’s newer iPhone read your receipt, in the middle of nowhere. Everything syncs when you’re back online.</p></div>
-        <div class="phone"><img src="/img/05-chat.jpg" alt="Trip chat" loading="lazy"></div>
+        <div class="copy"><h2>Everyone sees the same numbers.</h2><p>Balances are worked out on the server from every expense, so every phone in the group shows exactly the same thing. Split evenly, by shares, exact amounts, or item by item from a receipt.</p></div>
+        <div class="phone"><img src="/img/04-add-expense.jpg" alt="Adding an expense" loading="lazy"></div>
       </div>
       <div class="showcase flip">
-        <div class="copy"><h2>The plan, the map, and a wake-up call.</h2><p>Paste the itinerary from anywhere and it becomes days you can edit, with every stop pinned on the map and a heads-up before it starts. The trip leader can set group alarms that ring on everyone’s phone (through silent mode on iOS 26) and keep going until you tap “I’m up”.</p></div>
-        <div class="phone"><img src="/img/08-map.jpg" alt="The plan pinned on the trip map" loading="lazy"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="alt">
-    <div class="wrap">
-      <div class="head"><h2>And all the little things.</h2></div>
-      <div class="minis">
-        <div class="mini"><img src="/img/little/chat.jpg" alt="Trip chat with Maya’s messages and a heart tapback" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>A chat like Messages</h3><p>Tapbacks, replies, photos, a dropped pin, and announcements from the trip leader.</p></div></div>
-        <div class="mini"><img src="/img/little/location.jpg" alt="Trip map of Lisbon with the Share my location switch turned on" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Live location</h3><p>See your group on the map while you’re together. Off unless you turn it on for a trip.</p></div></div>
-        <div class="mini"><img src="/img/little/receipt.jpg" alt="Scanned receipt items, each with the person who had it selected" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Receipt scanning</h3><p>Read on your phone, then tap who had what. Tax and tip are split fairly.</p></div></div>
-        <div class="mini"><img src="/img/little/currency.jpg" alt="Adding a £120 expense with its pound-to-euro rate saved" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Any currency</h3><p>Each expense keeps its exchange rate, so totals never drift.</p></div></div>
-        <div class="mini"><img src="/img/little/payments.jpg" alt="Suggested payments: three transfers that settle the whole trip" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Fewest payments</h3><p>The smallest set of payments that settles everyone, plus a friendly reminder email.</p></div></div>
-        <div class="mini"><img src="/img/little/notifications.jpg" alt="Notification banners for a new expense, a payment, new photos and a plan change" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Useful notifications</h3><p>New expenses, payments, photos, plan changes and alarms. Nothing else.</p></div></div>
-        <div class="mini"><img src="/img/little/icon.jpg" alt="Trip app icon picker with Crew, Midnight, Brunch and Sunset icons" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Trip icon</h3><p>The trip leader picks the app icon, and it changes on everyone’s phone.</p></div></div>
-        <div class="mini"><img src="/img/little/invite.jpg" alt="Invite sheet with a QR code, the code EDZ2-YRWX and a Share invite link button" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Invite in seconds</h3><p>A link, a QR code or an 8-letter code. Sign in with Apple, Google or email.</p></div></div>
-        <div class="mini"><img src="/img/little/history.jpg" alt="Trip activity log listing each expense added and who joined" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Full history</h3><p>Every change is logged, and edits never silently overwrite someone else’s.</p></div></div>
-        <div class="mini"><img src="/img/little/setup.jpg" alt="Get Lisbon Escape ready checklist with three of four steps done" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Quick setup</h3><p>A short tour on first launch and a checklist for each new trip. Skip either any time.</p></div></div>
-        <div class="mini"><img src="/img/little/export.jpg" alt="Settings with Export my data, Sign out and Delete account" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Export anything</h3><p>Download your trips as a spreadsheet, or delete your account, from Settings.</p></div></div>
-        <div class="mini"><img src="/img/little/accessible.jpg" alt="Balances in extra-large text beside the same screen in dark mode" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Accessible</h3><p>Dynamic Type, VoiceOver and dark mode throughout.</p></div></div>
+        <div class="copy"><h2>Works with no signal at all.</h2><p>On iPhone, phones on the same trip talk to each other directly over Bluetooth and peer-to-peer Wi‑Fi. Keep chatting, pass photos around, and even have a friend’s newer iPhone read your receipt, in the middle of nowhere. Everything syncs when you’re back online.</p></div>
+        <div class="phone"><img src="/img/05-chat.jpg" alt="Trip chat" loading="lazy"></div>
       </div>
     </div>
   </section>
@@ -257,18 +251,27 @@
     </div>
   </section>
 
-  <section id="how">
+  <section class="alt">
     <div class="wrap">
-      <div class="head"><h2>How it works</h2></div>
-      <div class="steps">
-        <div class="step"><h3>Start the trip</h3><p>Make the trip and get the group in with a link, a QR code or an 8-letter code.</p></div>
-        <div class="step"><h3>Live it together</h3><p>Chat, drop photos, check today’s plan and log costs as they happen, all in one place.</p></div>
-        <div class="step"><h3>Settle up and go home</h3><p>See the fewest payments that square everyone, record them with a tap, and save the album.</p></div>
+      <div class="head"><h2>And all the little things.</h2></div>
+      <div class="minis">
+        <div class="mini"><img src="/img/little/chat.jpg" alt="Trip chat with Maya’s messages and a heart tapback" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>A chat like Messages</h3><p>Tapbacks, replies, photos, a dropped pin, and announcements from the trip leader.</p></div></div>
+        <div class="mini"><img src="/img/little/location.jpg" alt="Trip map of Lisbon with the Share my location switch turned on" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Live location</h3><p>See your group on the map while you’re together. Off unless you turn it on for a trip.</p></div></div>
+        <div class="mini"><img src="/img/little/receipt.jpg" alt="Scanned receipt items, each with the person who had it selected" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Receipt scanning</h3><p>Read on your phone, then tap who had what. Tax and tip are split fairly.</p></div></div>
+        <div class="mini"><img src="/img/little/currency.jpg" alt="Adding a £120 expense with its pound-to-euro rate saved" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Any currency</h3><p>Each expense keeps its exchange rate, so totals never drift.</p></div></div>
+        <div class="mini"><img src="/img/little/payments.jpg" alt="Suggested payments: three transfers that settle the whole trip" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Fewest payments</h3><p>The smallest set of payments that settles everyone, plus a friendly reminder email.</p></div></div>
+        <div class="mini"><img src="/img/little/notifications.jpg" alt="Notification banners for a new expense, a payment, new photos and a plan change" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Useful notifications</h3><p>New expenses, payments, photos, plan changes and alarms. Nothing else.</p></div></div>
+        <div class="mini"><img src="/img/little/icon.jpg" alt="Trip app icon picker with Crew, Midnight, Brunch and Sunset icons" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Trip icon</h3><p>The trip leader picks the app icon, and it changes on everyone’s phone.</p></div></div>
+        <div class="mini"><img src="/img/little/invite.jpg" alt="Invite sheet with a QR code, the code EDZ2-YRWX and a Share invite link button" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Invite in seconds</h3><p>A link, a QR code or an 8-letter code. Sign in with Apple, Google or email.</p></div></div>
+        <div class="mini"><img src="/img/little/history.jpg" alt="Trip activity log listing each expense added and who joined" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Full history</h3><p>Every change is logged, and edits never silently overwrite someone else’s.</p></div></div>
+        <div class="mini"><img src="/img/little/setup.jpg" alt="Get Lisbon Escape ready checklist with three of four steps done" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Quick setup</h3><p>A short tour on first launch and a checklist for each new trip. Skip either any time.</p></div></div>
+        <div class="mini"><img src="/img/little/export.jpg" alt="Settings with Export my data, Sign out and Delete account" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Export anything</h3><p>Download your trips as a spreadsheet, or delete your account, from Settings.</p></div></div>
+        <div class="mini"><img src="/img/little/accessible.jpg" alt="Balances in extra-large text beside the same screen in dark mode" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Accessible</h3><p>Dynamic Type, VoiceOver and dark mode throughout.</p></div></div>
       </div>
     </div>
   </section>
 
-  <section class="alt">
+  <section id="faq">
     <div class="wrap two">
       <div>
         <h2>Your trip is your business.</h2>
