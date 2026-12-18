@@ -16,6 +16,6 @@ APNS_ENVIRONMENT = development
 CREW_SWIFT_FLAGS =
 CREW_PLIST_DEFINES =
 CREW_JOIN_CODE =
-// Home-screen icon. The crew build swaps in its group photo (AppIcon-Crew); the public app never compiles it.
+// Home-screen icon. Both builds show the crew group photo: the public app copies it into AppIcon; the crew build uses AppIcon-Crew.
 APP_ICON_NAME = AppIcon
 #include? "Crew.xcconfig"
