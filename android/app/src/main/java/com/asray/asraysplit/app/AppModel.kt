@@ -177,7 +177,24 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         }
         store.start()
         startAlarms(env)
+        registerPush(env)
     }
+
+    /** FCM (or nothing, when the build has no Firebase config or there's no Android context). */
+    private val push: com.asray.asraysplit.data.push.PushRegistrar by lazy {
+        context?.let { com.asray.asraysplit.data.push.FcmPushRegistrar.create(it) } ?: com.asray.asraysplit.data.push.NoPushRegistrar
+    }
+
+    private fun registerPush(env: AppEnvironment) {
+        if (env.backend.kind == Backend.Kind.DEMO || !push.isSupported) return
+        scope.launch { runCatching { push.register(env.backend.account) } }
+    }
+
+    /** Firebase rotated this phone's token: send the new one. */
+    fun pushTokenChanged() { _env.value?.let { registerPush(it) } }
+
+    /** An alarm or plan push arrived: re-read alarms so this phone rings at the new times. */
+    fun pushWake() { _env.value?.let { env -> scope.launch { runCatching { env.alarms.refreshAll() } } } }
 
     /** Re-reads every trip's alarms once trips load, and keeps re-planning rings as trips change. */
     private fun startAlarms(env: AppEnvironment) {
@@ -259,6 +276,8 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
             val wasDemo = isDemo
             leaveDemo()
             _env.value?.alarms?.wipe()
+            // Unregister while still signed in (the RPC needs the session).
+            if (!wasDemo) _env.value?.let { env -> runCatching { push.unregister(env.backend.account) } }
             runCatching { _env.value?.store?.wipeLocalData() }
             closeSession()
             if (!wasDemo) runCatching { supabase?.signOut() }

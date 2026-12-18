@@ -443,13 +443,10 @@ class SupabaseBackend private constructor(val client: SupabaseClient) : AlarmSer
         call { client.from("trip_notification_settings").upsert(buildJsonObject { put("user_id", uid.sortKey); put("trip_id", tripId.sortKey); put("muted", muted) }) { onConflict = "user_id,trip_id" } }
     }
 
-    /**
-     * The server's `devices` table only accepts APNs tokens (environment sandbox|production) and the push
-     * dispatcher only speaks APNs, so Android does not register FCM tokens yet. See [com.asray.asraysplit.push.PushRegistrar].
-     */
-    override suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?) = rpcVoid("register_device", mapOf(
+    /** Android sends its FCM token with platform "android" (case preserved server-side). */
+    override suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?, platform: String) = rpcVoid("register_device", mapOf(
         "p_token" to str(token), "p_environment" to str(environment), "p_bundle_id" to str(bundleId), "p_app_version" to str(appVersion),
-        "p_locale" to str(Locale.getDefault().toLanguageTag().replace('-', '_')), "p_timezone" to str(ZoneId.systemDefault().id)))
+        "p_locale" to str(Locale.getDefault().toLanguageTag().replace('-', '_')), "p_timezone" to str(ZoneId.systemDefault().id), "p_platform" to str(platform)))
 
     override suspend fun unregisterDevice(token: String) = rpcVoid("unregister_device", mapOf("p_token" to str(token)))
     override suspend fun exportData(): String = rpcRaw("export_my_data")

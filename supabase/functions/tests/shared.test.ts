@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toMinorUnits, fractionDigits } from "../_shared/money.ts";
 import { normalizeReceipt, InvalidOutput, sniffImageType, MAX_ITEMS } from "../_shared/receipt.ts";
-import { buildAPNsPayload, inQuietHours, isDeadToken, apnsJWT } from "../_shared/push.ts";
+import { buildAPNsPayload, buildFCMMessage, fcmAssertion, inQuietHours, isDeadFCMToken, isDeadToken, apnsJWT } from "../_shared/push.ts";
 import { parseFrankfurter } from "../_shared/rates.ts";
 import { redact, fromPostgrest } from "../_shared/http.ts";
 
@@ -145,4 +145,38 @@ test("alarm pushes show their text and wake the app to reschedule", () => {
   assert.equal((payload.aps as any)["interruption-level"], "time-sensitive");
   const expense = buildAPNsPayload({ ...job, kind: "expense_created" }, { showDetails: false });
   assert.equal((expense.aps as any)["content-available"], undefined);
+});
+
+test("Android pushes carry the same text, string data, and alarm priority", () => {
+  const job = { id: 4, user_id: "u", trip_id: "t", kind: "expense_created",
+    payload: { trip_id: "t", entity_id: "e", kind: "expense_created", title: "Lisbon", body: "Maya added Dinner · €42.00" } };
+  const hidden = buildFCMMessage("tok", job, { tripName: "Lisbon", showDetails: false }).message as any;
+  assert.equal(hidden.token, "tok");
+  assert.equal(hidden.notification.body, "A new expense was added", "money stays hidden unless opted in");
+  assert.ok(Object.values(hidden.data).every((v) => typeof v === "string"), "FCM data values must be strings");
+  assert.equal(hidden.android.priority, "normal");
+  const alarm = buildFCMMessage("tok", { ...job, kind: "alarm_set", payload: { ...job.payload, body: "Shuttle at 5:30" } }, { showDetails: false }).message as any;
+  assert.equal(alarm.android.priority, "high");
+  assert.equal(alarm.data.wake, "1");
+  assert.equal(alarm.notification.body, "Shuttle at 5:30");
+});
+
+test("only unregistered FCM tokens are treated as dead", () => {
+  assert.equal(isDeadFCMToken(404, "UNREGISTERED"), true);
+  assert.equal(isDeadFCMToken(400, "INVALID_ARGUMENT"), false);
+  assert.equal(isDeadFCMToken(500, undefined), false);
+});
+
+test("FCM assertion is an RS256 JWT for the messaging scope", async () => {
+  const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...pkcs8))}\n-----END PRIVATE KEY-----\n`;
+  const jwt = await fcmAssertion({ client_email: "s@p.iam.gserviceaccount.com", private_key: pem, project_id: "p" }, 1000);
+  const [h, c, sig] = jwt.split(".");
+  const decode = (part: string) => JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+  assert.equal(decode(h).alg, "RS256");
+  assert.equal(decode(c).scope, "https://www.googleapis.com/auth/firebase.messaging");
+  assert.equal(decode(c).exp, 4600);
+  const bytes = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/") + "==".slice(0, (4 - sig.length % 4) % 4)), (ch) => ch.charCodeAt(0));
+  assert.ok(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", pair.publicKey, bytes, new TextEncoder().encode(`${h}.${c}`)));
 });
