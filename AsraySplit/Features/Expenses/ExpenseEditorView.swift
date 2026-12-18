@@ -68,7 +68,7 @@ struct ExpenseEditorView: View {
                 DatePicker("Date", selection: $model.spentAt)
             }
 
-            Section("Paid by") {
+            Section {
                 Picker("Paid by", selection: $model.payerID) {
                     ForEach(model.trip.activeParticipants) { Text($0.displayName).tag(ParticipantID?.some($0.id)) }
                 }
@@ -79,13 +79,10 @@ struct ExpenseEditorView: View {
 
             splitSection(model)
 
-            Section("Category") {
+            Section("Details") {
                 Picker("Category", selection: $model.category) {
                     ForEach(ExpenseCategory.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
                 }
-            }
-
-            Section("Tags & notes") {
                 if !model.tags.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
@@ -166,8 +163,6 @@ struct ExpenseEditorView: View {
                 Label("\(NSDecimalNumber(decimal: remaining).stringValue)% left to assign", systemImage: "exclamationmark.circle")
                     .font(.footnote).foregroundStyle(Color.warning)
             }
-        } header: {
-            Text("Split")
         }
     }
 
