@@ -282,7 +282,7 @@ struct ExpenseRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(expense.title).font(.subheadline.bold()).lineLimit(1)
+                    Text(expense.title).font(.subheadline.bold()).lineLimit(1).layoutPriority(1)
                     SyncStateBadge(state: syncState)
                     if !expense.receiptIds.isEmpty { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary).accessibilityLabel(Text("Has receipt")) }
                 }
@@ -300,7 +300,9 @@ struct ExpenseRow: View {
 
     private var subtitle: String {
         let payers = expense.payments.map { trip.name(of: $0.participantId) }.joined(separator: ", ")
-        return String(localized: "\(payers) paid · \(expense.spentAt.formatted(date: .abbreviated, time: .omitted))")
+        let sameYear = Calendar.current.isDate(expense.spentAt, equalTo: .now, toGranularity: .year)
+        let day = expense.spentAt.formatted(sameYear ? .dateTime.month(.abbreviated).day() : .dateTime.month(.abbreviated).day().year())
+        return String(localized: "\(payers) paid · \(day)")
     }
 
     private func myLine(_ me: ParticipantID) -> (text: String, color: Color)? {

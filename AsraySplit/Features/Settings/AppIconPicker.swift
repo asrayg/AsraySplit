@@ -3,13 +3,17 @@ import UIKit
 
 /// The home-screen icons people can pick. Each alternate needs an `AppIcon-<Name>.appiconset` (listed in
 /// `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES` in project.yml) and an `IconPreview-<Name>` image for the picker.
-/// Regenerate the artwork with `swift scripts/make-app-icon.swift <out.png> <style>`.
+/// Regenerate the artwork with `sh scripts/make-app-icons.sh`.
 enum AppIconChoice: String, CaseIterable, Identifiable {
+    /// The crew group photo (the App Store icon).
     case standard = "Default"
-    case classic = "Classic"
-    case forest = "Forest"
-    case ocean = "Ocean"
+    /// Cats holding a mimosa.
     case midnight = "Midnight"
+    case brunch = "Brunch"
+    case sunset = "Sunset"
+    case line = "Line"
+    /// The earlier coral ticket icon.
+    case classic = "Classic"
 
     var id: String { rawValue }
 
@@ -17,7 +21,7 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     var alternateIconName: String? { self == .standard ? nil : "AppIcon-\(rawValue)" }
     var previewImageName: String { "IconPreview-\(rawValue)" }
     /// The crew build's primary icon is the group photo, so its "default" is called Crew.
-    var title: LocalizedStringKey { self == .standard && BuildFlavor.isCrew ? "Crew" : LocalizedStringKey(rawValue) }
+    var title: LocalizedStringKey { self == .standard ? "Crew" : LocalizedStringKey(rawValue) }
 
     /// The primary icon as compiled into this build (the photo in the crew build), else the bundled preview.
     var previewImage: Image {
@@ -54,6 +58,7 @@ struct AppIconPicker: View {
     private let setting: any AppIconSetting
     @State private var selected: AppIconChoice
     @State private var changing = false
+    @AppStorage(TripAppIconFollower.followKey) private var followTrip = true
 
     init(setting: (any AppIconSetting)? = nil) {
         let setting = setting ?? UIApplication.shared
@@ -89,6 +94,13 @@ struct AppIconPicker: View {
                 }
             }
             .padding(20)
+            Toggle("Use my trip leader’s icon", isOn: $followTrip)
+                .padding(.horizontal, 20)
+                .accessibilityIdentifier("followTripIcon")
+            Text("When a trip leader picks an icon, your phone switches to it when you open that trip.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.top, 4)
         }
         .background(Color.canvas.ignoresSafeArea())
         .navigationTitle("App icon")
@@ -102,6 +114,8 @@ struct AppIconPicker: View {
         do {
             try await setting.setAlternateIconName(choice.alternateIconName)
             selected = choice
+            // Picking your own icon means you don't want trips changing it.
+            followTrip = false
         } catch {
             app.report(error)
         }

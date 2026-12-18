@@ -5,6 +5,8 @@ CURRENT_PROJECT_VERSION = 2026112803
 SUPABASE_HOST =
 SUPABASE_PUBLISHABLE_KEY =
 INVITE_HOST = asraysplit.asraygopa.com
+// Google sign-in: the iOS OAuth client's id (before ".apps.googleusercontent.com"). Public, not a secret.
+GOOGLE_IOS_CLIENT_ID = 947714277245-tjqtehipgc4euonmm9vjkuau24q1c982
 // Where in-app "Report" and support emails go. Must be set before App Store submission.
 SUPPORT_EMAIL = asray@the-brik.com
 APNS_ENVIRONMENT = development
@@ -14,6 +16,6 @@ APNS_ENVIRONMENT = development
 CREW_SWIFT_FLAGS =
 CREW_PLIST_DEFINES =
 CREW_JOIN_CODE =
-// Home-screen icon. The crew build swaps in its group photo (AppIcon-Crew); the public app never compiles it.
+// Home-screen icon. Both builds show the crew group photo: the public app copies it into AppIcon; the crew build uses AppIcon-Crew.
 APP_ICON_NAME = AppIcon
 #include? "Crew.xcconfig"

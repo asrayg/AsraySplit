@@ -6,6 +6,8 @@ import SwiftUI
 struct SignInView: View {
     @Environment(AppModel.self) private var app
     @State private var nonce = ""
+    @State private var googleBusy = false
+    @State private var google = GoogleSignIn()
 
     /// Real accounts: Supabase, or the in-memory accounts used by the sign-in UI tests.
     private var supportsAccounts: Bool { app.env.backend.kind == .supabase || app.env.demoBackend?.accountsEnabled == true }
@@ -32,6 +34,24 @@ struct SignInView: View {
                         .frame(height: 50)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
+                        if GoogleSignIn.isConfigured {
+                            Button { Task { await continueWithGoogle() } } label: {
+                                HStack(spacing: 8) {
+                                    if googleBusy { ProgressView().controlSize(.small) } else {
+                                        Image("GoogleG").resizable().scaledToFit().frame(width: 17, height: 17)
+                                    }
+                                    Text("Continue with Google").font(.system(size: 19, weight: .medium))
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .foregroundStyle(Color.primary)
+                                .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(googleBusy)
+                            .accessibilityIdentifier("continueWithGoogle")
+                        }
+
                         Text("or").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 2)
                     }
                     if supportsAccounts { EmailPasswordForm() }
@@ -54,6 +74,22 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color.canvas.ignoresSafeArea())
+    }
+
+    private func continueWithGoogle() async {
+        googleBusy = true
+        defer { googleBusy = false }
+        do {
+            let tokens = try await google.signIn()
+            try await app.env.backend.auth.signInWithGoogle(idToken: tokens.idToken, accessToken: tokens.accessToken, nonce: tokens.rawNonce)
+        } catch GoogleSignIn.Failure.cancelled {
+            // Closed the sheet: nothing to report.
+        } catch let failure as GoogleSignIn.Failure {
+            app.presentedError = .unexpected(String(localized: "Google sign-in didn’t finish. Try again, or use another way to sign in."))
+            _ = failure
+        } catch {
+            app.report(error)
+        }
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) async {

@@ -138,6 +138,13 @@ final class SupabaseBackend: AlarmService, AuthService, TripService, LedgerServi
         }
     }
 
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws {
+        try await call {
+            _ = try await client.auth.signInWithIdToken(
+                credentials: OpenIDConnectCredentials(provider: .google, idToken: idToken, accessToken: accessToken, nonce: nonce))
+        }
+    }
+
     func sendMagicLink(to email: String) async throws {
         try await call { try await client.auth.signInWithOTP(email: email, redirectTo: redirectURL, shouldCreateUser: true) }
     }
@@ -749,3 +756,9 @@ extension SupabaseBackend {
 }
 
 extension SupabaseBackend: PhotoFolderService {}
+
+extension SupabaseBackend: TripAppIconService {
+    func setTripAppIcon(tripID: TripID, icon: String?) async throws -> Trip {
+        try await rpc("set_trip_app_icon", ["p_trip_id": Self.json(tripID), "p_icon": icon.map(JSONValue.string) ?? .null])
+    }
+}

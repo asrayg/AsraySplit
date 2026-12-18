@@ -116,6 +116,8 @@ enum AppError: Error, Equatable, Sendable, Identifiable {
         "signup_disabled": String(localized: "New accounts can’t be created right now."),
         "link_expired": String(localized: "That link has expired or was already used. Request a new one."),
         "otp_expired": String(localized: "That code is wrong or has expired. Check the latest email, or send a new code."),
+        "photos_expired": String(localized: "This trip’s photos were removed 14 days after it ended, so new ones can’t be added."),
+        "invalid_icon": String(localized: "That icon isn’t available."),
         "folder_exists": String(localized: "There’s already a folder with that name."),
         "invalid_folder": String(localized: "Folder names are 1–40 characters."),
         "too_many_folders": String(localized: "A trip can have up to 50 folders."),

@@ -92,6 +92,7 @@ struct TripPhotosView: View {
         let photos = album.photos(for: tripID, sortedBy: sort).filter { !chatPhotoIDs.contains($0.id) && (filter == nil || $0.folderId == filter) }
         ScrollView {
             statusBar(count: photos.count)
+            expiryNotice(allCount: album.photos(for: tripID).count)
             if !folders.isEmpty || isLeader { folderBar(folders, selected: filter) }
             if photos.isEmpty && album.importing == 0 {
                 ContentUnavailableView("No photos yet", systemImage: "photo.on.rectangle.angled")
@@ -324,6 +325,37 @@ struct TripPhotosView: View {
             selecting = false
             selection = []
         } catch { app.report(error) }
+    }
+
+    /// Trip photos are removed 14 days after the trip ends; the week before, say when and offer to save them.
+    @ViewBuilder
+    private func expiryNotice(allCount: Int) -> some View {
+        if let trip = app.store.trip(tripID) {
+            if let date = trip.photosExpireAt, date > .now, allCount > 0 {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label {
+                        Text("These photos will be removed on \(date.formatted(.dateTime.month(.wide).day())). Save the ones you want to keep.")
+                    } icon: { Image(systemName: "clock.badge.exclamationmark").foregroundStyle(Color.warning) }
+                    .font(.subheadline)
+                    Button {
+                        Task { await save(album.photos(for: tripID)) }
+                    } label: {
+                        Label(saving ? "Saving…" : "Save all \(allCount) to my phone", systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(saving)
+                    .accessibilityIdentifier("saveAllBeforeExpiry")
+                }
+                .padding(14)
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 12).padding(.bottom, 10)
+            } else if trip.photosPurgedAt != nil, allCount == 0 {
+                Text("Photos from this trip were removed 14 days after it ended.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16).padding(.bottom, 10)
+            }
+        }
     }
 
     private func statusBar(count: Int) -> some View {

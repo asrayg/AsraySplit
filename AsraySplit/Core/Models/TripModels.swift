@@ -71,6 +71,11 @@ struct Trip: Identifiable, Codable, Hashable, Sendable {
     var myRole: TripRole?
     var participants: [Participant]
     var members: [TripMember]
+    /// Home-screen icon the leader picked; members' phones switch to it (an `AppIconChoice` raw value).
+    var appIcon: String? = nil
+    /// Set a week before trip photos are removed (14 days after the trip ends); nil until then.
+    var photosExpireAt: Date? = nil
+    var photosPurgedAt: Date? = nil
 
     var isArchived: Bool { archivedAt != nil }
     var activeParticipants: [Participant] { participants.filter { $0.archivedAt == nil } }

@@ -56,6 +56,7 @@ final class InMemoryBackend: AlarmService, AuthService, TripService, LedgerServi
 
     /// Demo sign-in: any credential signs in the local demo user.
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws { await signInDemo() }
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws { await signInDemo() }
     func sendMagicLink(to email: String) async throws { await signInDemo() }
     func signInAnonymously() async throws { await signInDemo() }
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
@@ -298,6 +299,10 @@ extension InMemoryBackend {
     func listPhotos(tripID: TripID) async throws -> [TripPhoto] { try await server.listPhotos(tripID, for: user()) }
     func uploadPhoto(_ photo: TripPhoto, data: Data) async throws -> TripPhoto { try await server.uploadPhoto(photo, data: data, by: user()) }
     func downloadPhoto(_ photo: TripPhoto) async throws -> Data { try await server.photoData(photo, for: user()) }
+}
+
+extension InMemoryBackend: TripAppIconService {
+    func setTripAppIcon(tripID: TripID, icon: String?) async throws -> Trip { try await server.setTripAppIcon(tripID, icon: icon, by: user()) }
 }
 
 extension InMemoryBackend: PhotoFolderService {

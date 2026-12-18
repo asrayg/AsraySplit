@@ -26,6 +26,7 @@ protocol AuthService: AnyObject, Sendable {
     func currentState() async -> AuthState
     func stateChanges() -> AsyncStream<AuthState>
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws
     func sendMagicLink(to email: String) async throws
     func signUp(email: String, password: String) async throws -> SignUpOutcome
     func signIn(email: String, password: String) async throws
@@ -276,6 +277,11 @@ extension PhotoService {
 }
 
 /// Photo folders. Leaders create, rename and delete them; anyone files their own photos, leaders anyone's.
+/// Owner/admin only: the home-screen icon members' phones switch to (nil clears it).
+protocol TripAppIconService: Sendable {
+    func setTripAppIcon(tripID: TripID, icon: String?) async throws -> Trip
+}
+
 protocol PhotoFolderService: Sendable {
     func listPhotoFolders(tripID: TripID) async throws -> [PhotoFolder]
     /// Creates (new id) or renames (existing id). Idempotent.
