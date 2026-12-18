@@ -267,6 +267,7 @@ struct AvatarPicker: View {
                         .background(selection == value ? Color.brand.opacity(0.2) : .clear, in: RoundedRectangle(cornerRadius: 10))
                         .accessibilityLabel(Text("Avatar \(value)"))
                         .accessibilityAddTraits(selection == value ? .isSelected : [])
+                        .accessibilityValue(selection == value ? Text("Selected") : Text(""))
                 }
             }
         }

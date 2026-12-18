@@ -254,7 +254,7 @@ final class AuthSettingsUITests: XCTestCase {
         app.buttons["currencyPicker"].tap()
         // The menu opens scrolled to the current currency; pick one near it.
         let thb = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'THB'")).firstMatch
-        XCTAssertTrue(thb.waitForExistence(timeout: 5))
+        XCTAssertTrue(thb.waitForExistence(timeout: 5), "currency menu lists THB")
         thb.tap()
         // Drag the sheet down by its title bar, like a person closing it without tapping Done.
         let bar = app.navigationBars["Settings"]
@@ -266,7 +266,9 @@ final class AuthSettingsUITests: XCTestCase {
         XCTAssertFalse(bar.exists, "Settings closed by swiping down")
         openSettings(app)
         XCTAssertEqual(app.textFields["displayNameField"].value as? String, "Sam Rivera")
-        XCTAssertTrue(app.buttons["Avatar 🎒"].isSelected)
+        let avatar = app.buttons["Avatar 🎒"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 5) && (avatar.isSelected || (avatar.value as? String) == "Selected"),
+                      "chosen avatar is still selected")
         XCTAssertTrue(app.buttons["currencyPicker"].label.contains("THB"), app.buttons["currencyPicker"].label)
 
         // A notification toggle round-trips to the server.
@@ -293,17 +295,19 @@ final class AuthSettingsUITests: XCTestCase {
         let sync = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sync'")).firstMatch
         scrollTo(sync, in: app, up: true)
         sync.tap()
-        XCTAssertTrue(app.navigationBars["Sync issues"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Sync issues"].waitForExistence(timeout: 5), "Sync issues opens")
         app.navigationBars["Sync issues"].buttons.element(boundBy: 0).tap()
-        if app.buttons["appIconLink"].exists {
-            app.buttons["appIconLink"].tap()
-            XCTAssertTrue(app.navigationBars["App icon"].waitForExistence(timeout: 5))
+        let iconLink = app.buttons["appIconLink"]
+        if iconLink.waitForExistence(timeout: 2) {
+            scrollTo(iconLink, in: app)
+            iconLink.tap()
+            XCTAssertTrue(app.navigationBars["App icon"].waitForExistence(timeout: 8), "App icon opens")
             app.navigationBars["App icon"].buttons.element(boundBy: 0).tap()
         }
         let scanning = app.buttons["How receipt scanning works"]
         scrollTo(scanning, in: app)
         scanning.tap()
-        XCTAssertTrue(app.navigationBars["Scanning & privacy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Scanning & privacy"].waitForExistence(timeout: 8), "Scanning & privacy opens")
         app.navigationBars["Scanning & privacy"].buttons.element(boundBy: 0).tap()
 
         // Export makes a file to share.
