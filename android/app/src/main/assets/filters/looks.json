@@ -1,0 +1,50 @@
+[
+ {
+  "id": "beach_sunset",
+  "name": "Beach Sunset",
+  "lut": "beach_sunset",
+  "vignette": null
+ },
+ {
+  "id": "rainforest",
+  "name": "Rainforest",
+  "lut": "rainforest",
+  "vignette": {
+   "r2": -0.0754,
+   "r4": -0.0123
+  }
+ },
+ {
+  "id": "nightlife",
+  "name": "Nightlife",
+  "lut": "nightlife",
+  "vignette": null
+ },
+ {
+  "id": "snow_day",
+  "name": "Snow Day",
+  "lut": "snow_day",
+  "vignette": {
+   "r2": 0.6778,
+   "r4": -1.5843
+  }
+ },
+ {
+  "id": "old_town",
+  "name": "Old Town",
+  "lut": "old_town",
+  "vignette": {
+   "r2": 0.1019,
+   "r4": -0.2606
+  }
+ },
+ {
+  "id": "neon_glow",
+  "name": "Neon Glow",
+  "lut": "neon",
+  "vignette": {
+   "r2": -0.0797,
+   "r4": 0.0683
+  }
+ }
+]

@@ -28,7 +28,6 @@ struct BalancesView: View {
                             AdaptiveStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(trip.transferSentence(from: transfer.from, to: transfer.to, me: store.me(in: trip)?.id)).foregroundStyle(Color.primary)
-                                    Text("Tap to record").font(.caption).foregroundStyle(Color(uiColor: .secondaryLabel))
                                 }
                                 Spacer()
                                 Text(Money(minorUnits: transfer.amountMinor, currency: trip.baseCurrency).formatted()).bold().monospacedDigit().amountStyle()
@@ -47,7 +46,9 @@ struct BalancesView: View {
                             }
                         }
                     }
-                } header: { Text("Suggested payments") }
+                } header: { Text("Suggested payments") } footer: {
+                    if !snapshot.suggestions.isEmpty { Text("The fewest payments that settle everyone. Tap one to record it.") }
+                }
 
                 Section {
                     ForEach(snapshot.balances) { balance in
@@ -139,7 +140,7 @@ struct BalancesView: View {
                 }
             }
         } footer: {
-            Text("Exactly who paid for what — not simplified. “Suggested payments” below uses fewer transfers.")
+            Text("Tap someone to settle up.")
         }
     }
 
