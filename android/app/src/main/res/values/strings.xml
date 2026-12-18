@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AsraySplit</string>
+    <string name="widget_name">Trip</string>
+    <string name="widget_wide_name">Trip and balance</string>
+    <string name="widget_description">Your group\'s trip photo, what day of the trip it is, what\'s next and who owes what.</string>
 </resources>

@@ -60,6 +60,9 @@ object Routes {
 }
 
 object DeepLinks {
+    /** The trip id in a widget link (`asraysplit://trip/<uuid>`), or null if it isn't one. */
+    fun tripId(segment: String?): UUID? = segment?.takeIf { it.length == 36 }?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+
     /** Same rule as iOS `DeepLink.isValidSecret`. */
     fun isValidSecret(value: String): Boolean {
         val cleaned = value.replace("-", "")
@@ -89,6 +92,10 @@ object DeepLinks {
         val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return
         if (uri.scheme == "asraysplit" && uri.host == "auth-callback") {
             app.supabase?.let { backend -> app.scope.launch { runCatching { backend.handleAuthCallback(url) }.onFailure { app.report(it) } } }
+            return
+        }
+        if (uri.scheme == "asraysplit" && uri.host == "trip") {
+            tripId(uri.pathSegments.firstOrNull())?.let { app.pendingTrip.value = it }
             return
         }
         inviteSecret(url)?.let { app.pendingJoin.value = it }

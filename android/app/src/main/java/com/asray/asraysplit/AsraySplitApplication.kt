@@ -16,5 +16,9 @@ class AsraySplitApplication : Application() {
         model = AppModel(this)
         TripIconCache.loader = { path -> model.env.value?.backend?.trips?.downloadTripIcon(path) ?: ByteArray(0) }
         model.start()
+        // Backgrounded: refresh the home-screen widget's snapshot.
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) = model.backgrounded()
+        })
     }
 }
