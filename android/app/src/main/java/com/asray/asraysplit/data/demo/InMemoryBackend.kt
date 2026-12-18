@@ -119,6 +119,12 @@ class InMemoryBackend(
     override suspend fun fetchSummary(tripId: TripID) = server.summary(tripId, user)
     override suspend fun fetchActivity(tripId: TripID, beforeId: Long?, limit: Int) = server.activity(tripId, beforeId, limit, user)
     override suspend fun requestPaymentReminder(tripId: TripID, debtor: ParticipantID) = server.remind(tripId, debtor, user)
+    /** Offline stand-in for the `parse-payments` AI: a deterministic reader for simple lines. */
+    override suspend fun parsePayments(tripId: TripID, text: String): com.asray.asraysplit.core.model.PaymentParseResult {
+        if (text.isBlank() || text.length > com.asray.asraysplit.core.model.PaymentParseResult.MAX_TEXT_LENGTH) throw AppError.Validation("invalid_text", null)
+        val trip = server.trip(tripId, user)
+        return com.asray.asraysplit.features.money.PaymentTextParser.parse(text, trip, trip.participantForUser(user)?.id)
+    }
 
     // Receipts
     override suspend fun uploadReceipt(receipt: PreparedReceipt, tripId: TripID) =

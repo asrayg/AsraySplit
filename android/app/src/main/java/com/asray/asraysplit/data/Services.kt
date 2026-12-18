@@ -101,7 +101,10 @@ interface LedgerService {
     suspend fun fetchSuggestedSettlements(tripId: TripID): List<SuggestedTransfer>
     suspend fun fetchSummary(tripId: TripID): TripSummary?
     suspend fun fetchActivity(tripId: TripID, beforeId: Long?, limit: Int): List<ActivityEvent>
+    /** Sends a push and/or email nudge to the debtor (server decides which, per their settings). */
     suspend fun requestPaymentReminder(tripId: TripID, debtor: ParticipantID): ReminderResult
+    /** Reads free text ("maya venmo'd sam 40…") into payment suggestions (`parse-payments`). Untrusted: review before recording. */
+    suspend fun parsePayments(tripId: TripID, text: String): com.asray.asraysplit.core.model.PaymentParseResult
 }
 
 interface ReceiptService {

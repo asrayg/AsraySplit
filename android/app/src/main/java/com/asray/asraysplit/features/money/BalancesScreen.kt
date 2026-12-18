@@ -16,7 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.asray.asraysplit.app.AppConfig
 import com.asray.asraysplit.app.LocalAppModel
 import com.asray.asraysplit.app.LocalNav
 import com.asray.asraysplit.app.LocalStore
@@ -53,6 +59,7 @@ import com.asray.asraysplit.data.local.CachedSettlement
 import com.asray.asraysplit.ui.components.Avatar
 import com.asray.asraysplit.ui.components.BalanceText
 import com.asray.asraysplit.ui.components.BarButton
+import com.asray.asraysplit.ui.components.BarIcon
 import com.asray.asraysplit.ui.components.DateRow
 import com.asray.asraysplit.ui.components.Dates
 import com.asray.asraysplit.ui.components.ErrorBanner
@@ -94,31 +101,51 @@ fun BalancesScreen(tripId: UUID) {
     }
     val me = store.me(trip)?.id
     val currency = trip.baseCurrency
+    val context = LocalContext.current
 
     fun remind(transfer: SuggestedTransfer) = scope.launch {
         val name = trip.nameOf(transfer.from)
         try {
             val result = store.backend.ledger.requestPaymentReminder(trip.id, transfer.from)
+            // The server nudges by push and/or email, whichever the debtor allows.
             val message = when {
-                result.queued -> "Reminder sent to $name"
+                result.queued -> "Reminded $name"
                 result.reason == "already_reminded_today" -> "$name was already reminded today"
-                result.reason == "opted_out" -> "$name has turned off reminder emails"
-                result.reason == "no_account" -> "$name doesn’t have an account to email"
+                result.reason == "opted_out" -> "$name has turned off payment reminders"
+                result.reason == "no_account" -> "$name doesn’t have an account to remind"
+                result.reason == "demo" -> "Reminders aren’t sent in demo mode"
                 else -> "$name is already settled up"
             }
             app.show(Toast(message, if (result.queued) Toast.Style.SUCCESS else Toast.Style.INFO))
         } catch (t: Throwable) { app.report(t.asAppError) }
     }
 
+    val link = SettleUpText.tripLink(trip.id, AppConfig.inviteHost)
+    fun share(text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "${trip.name}: settle up").putExtra(Intent.EXTRA_TEXT, text)
+        runCatching { context.startActivity(Intent.createChooser(send, "Share settle-up")) }
+    }
+
     Screen {
         NavBar("Balances", onBack = { nav.popBackStack() }) {
-            if (!trip.isArchived) BarButton("Record payment") { nav.navigate(Routes.settle(trip.id)) }
+            BarIcon(Icons.Default.Share, "Share settle-up", modifier = Modifier.testTag("shareSettleUp")) { share(SettleUpText.summary(trip, snapshot.suggestions, link)) }
+            if (!trip.isArchived) Box {
+                var recordMenu by remember { mutableStateOf(false) }
+                BarButton("Record payment") { recordMenu = true }
+                DropdownMenu(recordMenu, { recordMenu = false }) {
+                    DropdownMenuItem({ Text("Record payment") }, { recordMenu = false; nav.navigate(Routes.settle(trip.id)) },
+                        leadingIcon = { Icon(Icons.Default.Add, null) })
+                    DropdownMenuItem({ Text("Record several payments") }, { recordMenu = false; nav.navigate(Routes.settleBatch(trip.id)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }, modifier = Modifier.testTag("recordSeveral"))
+                }
+            }
         }
         Column(Modifier.verticalScroll(rememberScrollState()).testTag("balances")) {
             if (snapshot.isProjected) GroupedSection {
                 ListRow("Includes changes not yet confirmed by the server.", icon = Icons.Default.CloudUpload, iconTint = c.secondaryLabel, titleColor = c.secondaryLabel)
             }
-            if (me != null) YouSection(trip, me, direct, currency) { debt -> nav.navigate(Routes.settle(trip.id, debt.from, debt.to, debt.amountMinor)) }
+            if (me != null) YouSection(trip, me, direct, currency,
+                share = { SettleUpText.mine(trip, me, direct, link)?.let(::share) }) { debt -> nav.navigate(Routes.settle(trip.id, debt.from, debt.to, debt.amountMinor)) }
             GroupedSection("Suggested payments", footer = if (snapshot.suggestions.isEmpty()) null else "The fewest payments that settle everyone. Tap one to record it.") {
                 if (snapshot.suggestions.isEmpty()) {
                     ListRow("Everyone is settled up", icon = Icons.Default.Verified, iconTint = c.positive, titleColor = c.positive)
@@ -131,7 +158,7 @@ fun BalancesScreen(tripId: UUID) {
                             onClick = { nav.navigate(Routes.settle(trip.id, transfer.from, transfer.to, transfer.amountMinor)) },
                             trailing = {
                                 Text(Money(transfer.amountMinor, currency).formatted(), style = IosType.body.copy(fontWeight = FontWeight.Bold), color = c.label)
-                                if (transfer.to == me) Icon(Icons.Default.Email, "Remind", tint = c.brand, modifier = Modifier.size(22.dp).padding(start = 2.dp)
+                                if (transfer.to == me) Icon(Icons.Default.NotificationsActive, "Remind ${trip.nameOf(transfer.from)}", tint = c.brand, modifier = Modifier.size(22.dp).padding(start = 2.dp)
                                     .then(Modifier.clickableSafe { remind(transfer) }))
                             })
                     }
@@ -175,7 +202,7 @@ fun BalancesScreen(tripId: UUID) {
 private fun Modifier.clickableSafe(onClick: () -> Unit) = this.clickable(onClick = onClick)
 
 @Composable
-private fun YouSection(trip: Trip, me: UUID, direct: List<SuggestedTransfer>, currency: CurrencyCode, open: (SuggestedTransfer) -> Unit) {
+private fun YouSection(trip: Trip, me: UUID, direct: List<SuggestedTransfer>, currency: CurrencyCode, share: () -> Unit, open: (SuggestedTransfer) -> Unit) {
     val c = Theme.colors
     val owedToMe = direct.filter { it.to == me }.sortedByDescending { it.amountMinor }
     val iOwe = direct.filter { it.from == me }.sortedByDescending { it.amountMinor }
@@ -189,6 +216,10 @@ private fun YouSection(trip: Trip, me: UUID, direct: List<SuggestedTransfer>, cu
             ListRow(name, subtitle = if (positive) "owes you" else "you owe", leading = { Avatar(name, 32.dp) }, onClick = { open(debt) }, trailing = {
                 Text(Money(debt.amountMinor, currency).formatted(), style = IosType.body.copy(fontWeight = FontWeight.Bold), color = if (positive) c.positive else c.negative)
             })
+        }
+        if (owedToMe.isNotEmpty() || iOwe.isNotEmpty()) {
+            RowDivider()
+            ListRow("Share mine", icon = Icons.Default.Share, titleColor = c.brand, modifier = Modifier.testTag("shareMine").semantics { contentDescription = "Share your payments" }, onClick = share)
         }
     }
 }

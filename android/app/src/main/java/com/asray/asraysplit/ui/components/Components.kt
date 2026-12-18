@@ -270,8 +270,8 @@ fun BarButton(text: String, bold: Boolean = false, enabled: Boolean = true, onCl
 }
 
 @Composable
-fun BarIcon(icon: ImageVector, description: String, tint: Color? = null, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+fun BarIcon(icon: ImageVector, description: String, tint: Color? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, tint = tint ?: Theme.colors.brand, modifier = Modifier.size(24.dp))
     }
 }

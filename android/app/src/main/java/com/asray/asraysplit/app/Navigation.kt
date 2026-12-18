@@ -33,6 +33,8 @@ object Routes {
     const val SETTLE = "trip/{tripId}/settle?from={from}&to={to}&amount={amount}"
     fun settle(id: UUID, from: UUID? = null, to: UUID? = null, amount: Long? = null) =
         "trip/$id/settle?from=${from ?: ""}&to=${to ?: ""}&amount=${amount ?: ""}"
+    const val SETTLE_BATCH = "trip/{tripId}/settleBatch"
+    fun settleBatch(id: UUID) = "trip/$id/settleBatch"
     const val ACTIVITY = "trip/{tripId}/activity"
     fun activity(id: UUID) = "trip/$id/activity"
     const val RECEIPTS = "trip/{tripId}/receipts"
