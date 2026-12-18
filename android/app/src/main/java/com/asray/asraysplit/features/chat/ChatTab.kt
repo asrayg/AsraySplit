@@ -156,18 +156,20 @@ class MessageBubbleShape(private val mine: Boolean, private val tail: Boolean) :
         val inset = if (tail) 5f * d else 0f
         val left = if (mine) 0f else inset
         val right = if (mine) size.width - inset else size.width
-        val path = Path().apply { addRoundRect(RoundRect(left, 0f, right, size.height, CornerRadius(radius))) }
-        if (tail) {
-            val edge = if (mine) right else left
-            val dir = if (mine) 1f else -1f
-            val h = size.height
-            path.moveTo(edge - dir * 12 * d, h - 14 * d)
-            path.lineTo(edge, h - 14 * d)
-            path.quadraticTo(edge, h - 3 * d, edge + dir * 5 * d, h)
-            path.quadraticTo(edge - dir * 4 * d, h, edge - dir * 12 * d, h - 3 * d)
-            path.close()
+        val body = Path().apply { addRoundRect(RoundRect(left, 0f, right, size.height, CornerRadius(radius))) }
+        if (!tail) return Outline.Generic(body)
+        val edge = if (mine) right else left
+        val dir = if (mine) 1f else -1f
+        val h = size.height
+        val tailPath = Path().apply {
+            moveTo(edge - dir * 12 * d, h - 14 * d)
+            lineTo(edge, h - 14 * d)
+            quadraticTo(edge, h - 3 * d, edge + dir * 5 * d, h)
+            quadraticTo(edge - dir * 4 * d, h, edge - dir * 12 * d, h - 3 * d)
+            close()
         }
-        return Outline.Generic(path)
+        // Union, not append: opposite winding would punch a hole where the tail overlaps the body.
+        return Outline.Generic(Path().apply { op(body, tailPath, androidx.compose.ui.graphics.PathOperation.Union) })
     }
 }
 

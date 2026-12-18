@@ -142,12 +142,12 @@ fun PlanTab(trip: Trip, onBack: () -> Unit) {
                     GroupedSection(date.uppercase(), trailingHeader = null) {
                         day.title?.let { t -> Text(t, style = IosType.headline, color = c.label, modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp)) }
                         day.items.forEachIndexed { i, item ->
-                            if (i > 0 || day.title != null) RowDivider(84.dp)
+                            if (i > 0) RowDivider(100.dp) else if (day.title != null) RowDivider(16.dp)
                             Row(Modifier.fillMaxWidth().clickable(enabled = item.place != null || item.hasCoordinate) {
                                 val uri = if (item.hasCoordinate) "geo:${item.latitude},${item.longitude}?q=${item.latitude},${item.longitude}(${Uri.encode(item.title)})" else "geo:0,0?q=${Uri.encode(item.place)}"
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }
                             }.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(item.time ?: "", style = IosType.subheadline.copy(fontWeight = FontWeight.SemiBold), color = c.brand, modifier = Modifier.width(56.dp))
+                                Text(item.time ?: "", style = IosType.subheadline.copy(fontWeight = FontWeight.SemiBold), color = c.brand, modifier = Modifier.width(72.dp), maxLines = 2)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(item.title, style = IosType.body, color = c.label)
                                     item.place?.let { p -> Row(verticalAlignment = Alignment.CenterVertically) {
