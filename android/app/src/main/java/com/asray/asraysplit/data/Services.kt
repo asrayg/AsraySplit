@@ -118,7 +118,7 @@ interface AccountService {
     suspend fun fetchNotificationPreferences(): NotificationPreferences
     suspend fun saveNotificationPreferences(preferences: NotificationPreferences)
     suspend fun setTripMuted(tripId: TripID, muted: Boolean)
-    suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?)
+    suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?, platform: String = "android")
     suspend fun unregisterDevice(token: String)
     /** JSON export of everything the server holds about the user (`export_my_data`). */
     suspend fun exportData(): String

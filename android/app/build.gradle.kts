@@ -32,7 +32,7 @@ android {
         applicationId = "com.asray.asraysplit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
+        versionCode = 3
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -41,6 +41,8 @@ android {
         buildConfigField("String", "INVITE_HOST", "\"${secret("INVITE_HOST", "asraysplit.asraygopa.com")}\"")
         buildConfigField("String", "SUPPORT_EMAIL", "\"${secret("SUPPORT_EMAIL", "asray@the-brik.com")}\"")
         // Web OAuth client ID used by Credential Manager's "Sign in with Google" (a public identifier, not a secret).
+        // Firebase Cloud Messaging client identifiers (public; blank → push disabled, the app falls back to realtime).
+        for (name in listOf("FIREBASE_APP_ID", "FIREBASE_API_KEY", "FIREBASE_PROJECT_ID", "FIREBASE_SENDER_ID")) buildConfigField("String", name, "\"${secret(name)}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("GOOGLE_WEB_CLIENT_ID", "947714277245-u5er8hv4si13kvqn1a9vnc2hguic9cda.apps.googleusercontent.com")}\"")
     }
 
@@ -118,6 +120,9 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     implementation(libs.coil.compose)
     implementation(libs.mlkit.text)

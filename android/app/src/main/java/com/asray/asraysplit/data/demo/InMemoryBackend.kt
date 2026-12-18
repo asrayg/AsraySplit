@@ -134,7 +134,7 @@ class InMemoryBackend(
     override suspend fun fetchNotificationPreferences() = server.preferences(user)
     override suspend fun saveNotificationPreferences(preferences: NotificationPreferences) = server.savePreferences(user, preferences)
     override suspend fun setTripMuted(tripId: TripID, muted: Boolean) = Unit
-    override suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?) = Unit
+    override suspend fun registerDevice(token: String, environment: String, bundleId: String, appVersion: String?, platform: String) = Unit
     override suspend fun unregisterDevice(token: String) = Unit
     override suspend fun exportData(): String = JsonCoding.pretty.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), buildJsonObject {
         put("profile", JsonCoding.json.encodeToJsonElement(Profile.serializer(), server.profile(user)))

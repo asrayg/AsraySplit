@@ -95,3 +95,50 @@ export async function apnsJWT(keyPEM: string, keyId: string, teamId: string, iss
 export function isDeadToken(status: number, reason: string | undefined): boolean {
   return status === 410 || (status === 400 && (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic"));
 }
+
+// ---- Android (Firebase Cloud Messaging HTTP v1) ----
+
+/** Builds an FCM v1 message from the same title/body the APNs payload uses. Data values must be strings. */
+export function buildFCMMessage(token: string, job: PushJob, context: PushContext): Record<string, unknown> {
+  const apns = buildAPNsPayload(job, context) as { aps: { alert: { title: string; body: string } } };
+  const isAlarm = job.kind.startsWith("alarm_");
+  const wakes = isAlarm || job.kind === "itinerary_updated";
+  return {
+    message: {
+      token,
+      notification: { title: apns.aps.alert.title, body: apns.aps.alert.body },
+      data: {
+        kind: job.kind,
+        trip_id: String(job.payload.trip_id ?? job.trip_id ?? ""),
+        entity_id: String(job.payload.entity_id ?? ""),
+        wake: wakes ? "1" : "0",
+      },
+      android: {
+        priority: isAlarm ? "high" : "normal",
+        collapse_key: `${job.kind}:${job.payload.entity_id ?? job.id}`.slice(0, 64),
+        notification: { channel_id: isAlarm ? "trip_alarms_push" : "trip_updates", tag: job.trip_id ?? "general" },
+      },
+    },
+  };
+}
+
+export interface FCMServiceAccount { client_email: string; private_key: string; project_id: string; token_uri?: string }
+
+/** Signs the RS256 assertion exchanged for an OAuth access token with the FCM send scope. */
+export async function fcmAssertion(account: FCMServiceAccount, issuedAt = Math.floor(Date.now() / 1000)): Promise<string> {
+  const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64url(JSON.stringify({
+    iss: account.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: account.token_uri ?? "https://oauth2.googleapis.com/token", iat: issuedAt, exp: issuedAt + 3600,
+  }));
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(`${header}.${claims}`)));
+  return `${header}.${claims}.${base64url(signature)}`;
+}
+
+/** FCM responses that mean the registration token will never work again. */
+export function isDeadFCMToken(status: number, errorCode: string | undefined): boolean {
+  // INVALID_ARGUMENT can also mean our message was malformed, so it never deletes a device.
+  return status === 404 || errorCode === "UNREGISTERED";
+}
