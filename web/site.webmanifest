@@ -1,0 +1,19 @@
+{
+  "name": "AsraySplit",
+  "short_name": "AsraySplit",
+  "description": "Split trip costs with friends, exact to the cent.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "browser",
+  "background_color": "#ffffff",
+  "theme_color": "#0b7f57",
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "related_applications": [
+    { "platform": "play", "url": "https://play.google.com/store/apps/details?id=com.asray.asraysplit", "id": "com.asray.asraysplit" },
+    { "platform": "itunes", "url": "https://apps.apple.com/app/id6834583281" }
+  ]
+}
