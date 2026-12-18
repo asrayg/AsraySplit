@@ -109,9 +109,9 @@ struct TripRow: View {
             TripIconView(trip: trip, size: 52)
             VStack(alignment: .leading, spacing: 3) {
                 Text(trip.name).font(.headline)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
- 
+
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(net > 0 ? "you’re owed" : net < 0 ? "you owe" : "settled").font(.caption2).foregroundStyle(.secondary)
@@ -128,7 +128,9 @@ struct TripRow: View {
 
     private var subtitle: String {
         var parts = ["\(trip.activeParticipants.count) " + String(localized: "people")]
-        if let start = trip.startDate, let end = trip.endDate { parts.append("\(start.shortDay) – \(end.shortDay)") }
+        if let start = trip.startDate, let end = trip.endDate {
+            parts.append((start..<max(end, start)).formatted(.interval.month(.abbreviated).day()))
+        }
         if trip.isArchived { parts.append(String(localized: "Archived")) }
         return parts.joined(separator: " · ")
     }

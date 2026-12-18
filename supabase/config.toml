@@ -38,6 +38,14 @@ enabled = true
 client_id = "env(APPLE_CLIENT_ID)"
 secret = "env(APPLE_SIGNIN_SECRET)"
 
+# Google: native ID-token sign-in only (iOS PKCE flow, Android Credential Manager), so no client secret.
+# client_id lists the web, iOS (and Android) OAuth clients whose tokens are accepted.
+[auth.external.google]
+enabled = true
+client_id = "947714277245-u5er8hv4si13kvqn1a9vnc2hguic9cda.apps.googleusercontent.com,947714277245-tjqtehipgc4euonmm9vjkuau24q1c982.apps.googleusercontent.com"
+secret = ""
+skip_nonce_check = false
+
 # Email templates (kept here so production matches the repo; applied with the Management API / `supabase config push`).
 # Each email carries an 8-digit code (works on any device) plus the PKCE link (works only on the phone that asked).
 [auth.email.template.confirmation]

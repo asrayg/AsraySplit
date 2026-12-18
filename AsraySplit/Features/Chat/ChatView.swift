@@ -275,6 +275,7 @@ struct ChatView: View {
         } else if message.isAnnouncement == true {
             Label(message.body, systemImage: "megaphone.fill")
                 .padding(.horizontal, 12).padding(.vertical, 8)
+                .padding(mine ? .trailing : .leading, MessageBubbleShape.tailRoom)
                 .foregroundStyle(Color.primary)
                 .background(MessageBubbleShape(mine: mine, tail: tail).fill(Color.orange.opacity(0.22)))
                 .overlay(MessageBubbleShape(mine: mine, tail: tail).stroke(Color.orange, lineWidth: 1))
@@ -283,7 +284,7 @@ struct ChatView: View {
         } else {
             Text(message.body)
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .padding(mine ? .trailing : .leading, tail ? 5 : 0)
+                .padding(mine ? .trailing : .leading, MessageBubbleShape.tailRoom)
                 .foregroundStyle(mine ? Color.white : Color.primary)
                 .background(MessageBubbleShape(mine: mine, tail: tail).fill(mine ? ChatLayout.myBubble : ChatLayout.theirBubble))
                 .textSelection(.disabled)
@@ -436,13 +437,14 @@ enum ChatLayout {
 struct MessageBubbleShape: Shape {
     let mine: Bool
     let tail: Bool
+    static let tailRoom: CGFloat = 5
 
     func path(in rect: CGRect) -> Path {
         let radius: CGFloat = min(18, rect.height / 2)
-        let inset: CGFloat = tail ? 5 : 0
-        // Body: the rounded rectangle, leaving room on the tail side.
+        // Every bubble leaves room for a tail, so a group's bubbles line up whether or not they have one.
+        let inset = Self.tailRoom
         let body = CGRect(x: mine ? 0 : inset, y: 0, width: rect.width - inset, height: rect.height)
-        var path = Path(roundedRect: body, cornerRadius: radius, style: .continuous)
+        let path = Path(roundedRect: body, cornerRadius: radius, style: .continuous)
         guard tail else { return path }
         // Tail: curls out of the bottom corner on the sender's side.
         var t = Path()
@@ -453,8 +455,8 @@ struct MessageBubbleShape: Shape {
         t.addQuadCurve(to: CGPoint(x: edge + dir * 5, y: rect.maxY), control: CGPoint(x: edge, y: rect.maxY - 3))
         t.addQuadCurve(to: CGPoint(x: edge - dir * 12, y: rect.maxY - 3), control: CGPoint(x: edge - dir * 4, y: rect.maxY))
         t.closeSubpath()
-        path.addPath(t)
-        return path
+        // A union, not addPath: the mirrored tail winds the other way and would punch a hole under nonzero fill.
+        return path.union(t)
     }
 }
 

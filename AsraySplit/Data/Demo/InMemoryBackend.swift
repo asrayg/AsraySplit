@@ -56,6 +56,7 @@ final class InMemoryBackend: AlarmService, AuthService, TripService, LedgerServi
 
     /// Demo sign-in: any credential signs in the local demo user.
     func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws { await signInDemo() }
+    func signInWithGoogle(idToken: String, accessToken: String?, nonce: String) async throws { await signInDemo() }
     func sendMagicLink(to email: String) async throws { await signInDemo() }
     func signInAnonymously() async throws { await signInDemo() }
     func signUp(email: String, password: String) async throws -> SignUpOutcome {
