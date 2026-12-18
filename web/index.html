@@ -93,6 +93,13 @@
     @media (max-width:520px) { .features { grid-template-columns:1fr; } }
     .feature p { color:var(--muted); font-size:16px; }
     .features.small { gap:28px 32px; } .features.small h3 { font-size:17px; }
+    .minis { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; }
+    @media (max-width:900px) { .minis { grid-template-columns:1fr 1fr; gap:22px; } }
+    @media (max-width:560px) { .minis { grid-template-columns:1fr; } }
+    .mini { background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden; display:flex; flex-direction:column; }
+    .mini img { display:block; width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; background:var(--alt); border-bottom:1px solid var(--line); }
+    .mini .txt { padding:18px 20px 22px; }
+    .mini h3 { font-size:17px; } .mini p { color:var(--muted); font-size:15px; margin:6px 0 0; }
     .feature .sym { font-size:26px; margin-bottom:10px; display:block; }
 
     .showcase { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; }
@@ -209,19 +216,19 @@
   <section class="alt">
     <div class="wrap">
       <div class="head"><h2>And all the little things.</h2></div>
-      <div class="features small">
-        <div class="feature"><h3>A chat like Messages</h3><p>Tapbacks, replies, photos, a dropped pin, and announcements from the trip leader.</p></div>
-        <div class="feature"><h3>Live location</h3><p>See your group on the map while you’re together. Off unless you turn it on for a trip.</p></div>
-        <div class="feature"><h3>Receipt scanning</h3><p>Read on your phone, then tap who had what. Tax and tip are split fairly.</p></div>
-        <div class="feature"><h3>Any currency</h3><p>Each expense keeps its exchange rate, so totals never drift.</p></div>
-        <div class="feature"><h3>Fewest payments</h3><p>The smallest set of payments that settles everyone, plus a friendly reminder email.</p></div>
-        <div class="feature"><h3>Useful notifications</h3><p>New expenses, payments, photos, plan changes and alarms. Nothing else.</p></div>
-        <div class="feature"><h3>Trip icon</h3><p>The trip leader picks the app icon, and it changes on everyone’s phone.</p></div>
-        <div class="feature"><h3>Invite in seconds</h3><p>A link, a QR code or an 8-letter code. Sign in with Apple, Google or email.</p></div>
-        <div class="feature"><h3>Full history</h3><p>Every change is logged, and edits never silently overwrite someone else’s.</p></div>
-        <div class="feature"><h3>Quick setup</h3><p>A short tour on first launch and a checklist for each new trip. Skip either any time.</p></div>
-        <div class="feature"><h3>Export anything</h3><p>Download your trips as a spreadsheet, or delete your account, from Settings.</p></div>
-        <div class="feature"><h3>Accessible</h3><p>Dynamic Type, VoiceOver and dark mode throughout.</p></div>
+      <div class="minis">
+        <div class="mini"><img src="/img/little/chat.jpg" alt="Trip chat with Maya’s messages and a heart tapback" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>A chat like Messages</h3><p>Tapbacks, replies, photos, a dropped pin, and announcements from the trip leader.</p></div></div>
+        <div class="mini"><img src="/img/little/location.jpg" alt="Trip map of Lisbon with the Share my location switch turned on" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Live location</h3><p>See your group on the map while you’re together. Off unless you turn it on for a trip.</p></div></div>
+        <div class="mini"><img src="/img/little/receipt.jpg" alt="Scanned receipt items, each with the person who had it selected" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Receipt scanning</h3><p>Read on your phone, then tap who had what. Tax and tip are split fairly.</p></div></div>
+        <div class="mini"><img src="/img/little/currency.jpg" alt="Adding a £120 expense with its pound-to-euro rate saved" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Any currency</h3><p>Each expense keeps its exchange rate, so totals never drift.</p></div></div>
+        <div class="mini"><img src="/img/little/payments.jpg" alt="Suggested payments: three transfers that settle the whole trip" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Fewest payments</h3><p>The smallest set of payments that settles everyone, plus a friendly reminder email.</p></div></div>
+        <div class="mini"><img src="/img/little/notifications.jpg" alt="Notification banners for a new expense, a payment, new photos and a plan change" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Useful notifications</h3><p>New expenses, payments, photos, plan changes and alarms. Nothing else.</p></div></div>
+        <div class="mini"><img src="/img/little/icon.jpg" alt="Trip app icon picker with Crew, Midnight, Brunch and Sunset icons" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Trip icon</h3><p>The trip leader picks the app icon, and it changes on everyone’s phone.</p></div></div>
+        <div class="mini"><img src="/img/little/invite.jpg" alt="Invite sheet with a QR code, the code EDZ2-YRWX and a Share invite link button" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Invite in seconds</h3><p>A link, a QR code or an 8-letter code. Sign in with Apple, Google or email.</p></div></div>
+        <div class="mini"><img src="/img/little/history.jpg" alt="Trip activity log listing each expense added and who joined" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Full history</h3><p>Every change is logged, and edits never silently overwrite someone else’s.</p></div></div>
+        <div class="mini"><img src="/img/little/setup.jpg" alt="Get Lisbon Escape ready checklist with three of four steps done" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Quick setup</h3><p>A short tour on first launch and a checklist for each new trip. Skip either any time.</p></div></div>
+        <div class="mini"><img src="/img/little/export.jpg" alt="Settings with Export my data, Sign out and Delete account" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Export anything</h3><p>Download your trips as a spreadsheet, or delete your account, from Settings.</p></div></div>
+        <div class="mini"><img src="/img/little/accessible.jpg" alt="Balances in extra-large text beside the same screen in dark mode" width="720" height="540" loading="lazy" decoding="async"><div class="txt"><h3>Accessible</h3><p>Dynamic Type, VoiceOver and dark mode throughout.</p></div></div>
       </div>
     </div>
   </section>
