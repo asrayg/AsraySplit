@@ -180,6 +180,16 @@ class AppModel(private val context: Context?, private val forceDemo: Boolean = f
         }
     }
 
+    /** Deletes the account server-side (Edge Function `delete-account`), then wipes this phone's cache. */
+    suspend fun deleteAccount() {
+        val env = _env.value ?: return
+        env.backend.account.deleteAccount()
+        runCatching { env.store.wipeLocalData() }
+        closeSession()
+        if (env.backend.kind != Backend.Kind.DEMO) runCatching { supabase?.signOut() }
+        phase.value = Phase.SignedOut
+    }
+
     fun show(t: Toast) {
         toast.value = t
         toastJob?.cancel()
