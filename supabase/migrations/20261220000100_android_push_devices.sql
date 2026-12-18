@@ -6,7 +6,7 @@ alter table public.devices add column platform text not null default 'ios' check
 alter table public.devices drop constraint devices_apns_token_check;
 alter table public.devices add constraint devices_token_format check (
   (platform = 'ios' and apns_token ~ '^[0-9a-f]{64,200}$')
-  or (platform = 'android' and apns_token ~ '^[A-Za-z0-9_:\-]{100,4096}$')
+  or (platform = 'android' and apns_token ~ '^[A-Za-z0-9_:\-]+$' and length(apns_token) between 100 and 4096)
 );
 comment on column public.devices.apns_token is 'Push token: APNs device token (platform ios) or FCM registration token (platform android).';
 
